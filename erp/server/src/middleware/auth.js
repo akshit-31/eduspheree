@@ -14,6 +14,49 @@ const invalidateUserCache = (userId) => {
   userCache.del(`user:${userId}`);
 };
 
+const validateTokenAndFetchUser = async (token) => {
+  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+  // --- Cached User Lookup ---
+  const cacheKey = `user:${decoded.userId}`;
+  let user = userCache.get(cacheKey);
+
+  if (!user) {
+    // Cache miss — fetch from DB and cache for 60s
+    user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      include: {
+        teacher: { select: { id: true } },
+        student: { select: { id: true } },
+        staff: { select: { id: true } }
+      }
+    });
+
+    if (user) {
+      userCache.set(cacheKey, user);
+    }
+  }
+
+  if (!user) {
+    throw new Error('User no longer exists');
+  }
+
+  if (user.isActive === false) {
+    invalidateUserCache(user.id);
+    const error = new Error('Institutional account is currently deactivated');
+    error.statusCode = 403;
+    throw error;
+  }
+
+  return {
+    ...user,
+    userId: user.id,
+    teacherId: user.teacher?.id,
+    studentId: user.student?.id,
+    staffId: user.staff?.id
+  };
+};
+
 const authMiddleware = async (req, res, next) => {
   try {
     // Check both cookie and Authorization header
@@ -35,44 +78,8 @@ const authMiddleware = async (req, res, next) => {
       return res.status(401).json({ error: 'Auth token required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    // --- Cached User Lookup ---
-    const cacheKey = `user:${decoded.userId}`;
-    let user = userCache.get(cacheKey);
-
-    if (!user) {
-      // Cache miss — fetch from DB and cache for 60s
-      user = await prisma.user.findUnique({
-        where: { id: decoded.userId },
-        include: {
-          teacher: { select: { id: true } },
-          student: { select: { id: true } },
-          staff: { select: { id: true } }
-        }
-      });
-
-      if (user) {
-        userCache.set(cacheKey, user);
-      }
-    }
-
-    if (!user) {
-      return res.status(401).json({ error: 'User no longer exists' });
-    }
-
-    if (user.isActive === false) {
-      invalidateUserCache(user.id);
-      return res.status(403).json({ error: 'Institutional account is currently deactivated' });
-    }
-
-    req.user = {
-      ...user,
-      userId: user.id,
-      teacherId: user.teacher?.id,
-      studentId: user.student?.id,
-      staffId: user.staff?.id
-    };
+    const user = await validateTokenAndFetchUser(token);
+    req.user = user;
     next();
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
@@ -89,7 +96,11 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    return res.status(401).json({ error: 'Invalid token' });
+    if (error.statusCode === 403) {
+      return res.status(403).json({ error: error.message });
+    }
+
+    return res.status(401).json({ error: error.message || 'Invalid token' });
   }
 };
 
@@ -113,4 +124,4 @@ const requireRole = (...allowedRoles) => {
   };
 };
 
-module.exports = { authMiddleware, requireRole, invalidateUserCache };
+module.exports = { authMiddleware, requireRole, invalidateUserCache, validateTokenAndFetchUser };
