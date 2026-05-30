@@ -96,7 +96,8 @@ const registerStudentSchema = z.object({
         amount: z.number().min(0),
         paymentMode: z.string().optional(),
         transactionId: z.string().optional()
-    }).optional()
+    }).optional(),
+    enquiryId: z.string().uuid().optional()
 });
 
 module.exports = {

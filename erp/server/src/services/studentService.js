@@ -520,6 +520,19 @@ class StudentService {
                 }
             }
 
+            // G. Process Enquiry conversion if enquiryId is provided
+            if (data.enquiryId) {
+                await tx.enquiry.update({
+                    where: { id: data.enquiryId },
+                    data: {
+                        status: 'CONVERTED',
+                        isConverted: true,
+                        convertedAt: new Date(),
+                        convertedStudentId: student.id
+                    }
+                });
+            }
+
             return { student, user, credentials: { username, password: passwordRaw }, feePayments };
         }, { timeout: 20000 });
 
