@@ -43,13 +43,16 @@ const uploadDocument = asyncHandler(async (req, res) => {
                     });
                 }
 
-                // Verify student exists
-                const student = await prisma.student.findUnique({ where: { id: studentId } });
-                if (!student) {
+                // Verify student exists and requester has permission
+                const studentService = require('../services/studentService');
+                let student;
+                try {
+                    student = await studentService.getStudentById(studentId, req.user);
+                } catch (error) {
                     if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
-                    return res.status(404).json({ 
+                    return res.status(error.statusCode || 404).json({ 
                         success: false,
-                        message: 'Student not found' 
+                        message: error.message || 'Student not found' 
                     });
                 }
 

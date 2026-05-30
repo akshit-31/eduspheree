@@ -23,7 +23,7 @@ const getStudents = asyncHandler(async (req, res) => {
  * Route: GET /api/students/:id
  */
 const getStudent = asyncHandler(async (req, res) => {
-  const student = await studentService.getStudentById(req.params.id);
+  const student = await studentService.getStudentById(req.params.id, req.user);
 
   res.status(200).json({
     success: true,
@@ -85,6 +85,8 @@ const deleteStudent = asyncHandler(async (req, res) => {
  */
 const getStudentAttendance = asyncHandler(async (req, res) => {
   const { startDate, endDate } = req.query;
+  // Also pass req.user so the service can enforce IDOR
+  await studentService.getStudentById(req.params.id, req.user);
   const result = await studentService.getStudentAttendance(req.params.id, startDate, endDate);
 
   res.status(200).json({
@@ -175,8 +177,8 @@ const getAttendanceReport = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { startDate, endDate } = req.query;
 
-  // 1. Get student details and attendance data
-  const student = await studentService.getStudentById(id);
+  // 1. Get student details and attendance data (passes req.user to verify ownership)
+  const student = await studentService.getStudentById(id, req.user);
   const attData = await studentService.getStudentAttendance(id, startDate, endDate);
 
   // 2. Format data for PDF generator

@@ -4,6 +4,7 @@ const studentRepo = require('../repositories/studentRepository');
 const prisma = require('../config/database');
 const NotFoundError = require('../errors/NotFoundError');
 const ValidationError = require('../errors/ValidationError');
+const AppError = require('../utils/AppError');
 
 class StudentService {
     /**
@@ -99,11 +100,56 @@ class StudentService {
     /**
      * Get single student by ID
      */
-    async getStudentById(id) {
+    async getStudentById(id, requester) {
         const student = await studentRepo.findById(id);
         if (!student) {
             throw new NotFoundError('Student not found');
         }
+
+        // --- IDOR Protection ---
+        if (requester) {
+            const userRoles = requester.roles || [requester.role];
+            const isAdmin = userRoles.some(r => ['SUPER_ADMIN', 'ADMIN', 'ADMISSION_MANAGER', 'ACCOUNTANT'].includes(r));
+            
+            if (!isAdmin) {
+                if (userRoles.includes('STUDENT')) {
+                    if (student.userId !== requester.userId) {
+                        throw new AppError('Access denied: You can only view your own records', 403);
+                    }
+                } else if (userRoles.includes('PARENT')) {
+                    // Quick check if parent is linked to this student
+                    const isLinked = await prisma.studentParent.findFirst({
+                        where: { studentId: id, parent: { userId: requester.userId } }
+                    });
+                    if (!isLinked) {
+                        // Fallback: check by email/phone
+                        const parent = await prisma.parent.findFirst({
+                            where: { OR: [{ email: requester.email }, { phone: requester.phone }] }
+                        });
+                        const linkedByPhone = parent ? await prisma.studentParent.findFirst({
+                            where: { studentId: id, parentId: parent.id }
+                        }) : null;
+                        
+                        if (!linkedByPhone) {
+                            throw new AppError('Access denied: You can only view your own child\'s records', 403);
+                        }
+                    }
+                } else if (userRoles.includes('TEACHER')) {
+                    const teacher = await prisma.teacher.findUnique({ where: { userId: requester.userId } });
+                    if (!teacher || teacher.assignedClassId !== student.currentClassId) {
+                         // Teacher can view students from their assigned class.
+                         // Optionally allow if they teach a subject for this class
+                         const teachesSubject = await prisma.subjectTeacher.findFirst({
+                             where: { teacherId: teacher.id, subject: { classId: student.currentClassId } }
+                         });
+                         if (!teachesSubject && teacher.assignedClassId !== student.currentClassId) {
+                             throw new AppError('Access denied: Student is not in your assigned class', 403);
+                         }
+                    }
+                }
+            }
+        }
+
         return student;
     }
 
