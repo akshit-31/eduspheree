@@ -152,14 +152,52 @@ const getStudentExamResults = asyncHandler(async (req, res) => {
   const { studentId } = req.params;
   const userId = req.user.userId || req.user.id;
   const userRole = req.user.role;
+  const userRoles = req.user.roles || [userRole];
 
-  // IDOR Check: Students can only view their own results
-  if (userRole === 'STUDENT') {
-    const student = await prisma.student.findFirst({ where: { userId } });
-    if (!student || student.id !== studentId) {
-      return res.status(403).json({ 
+  // 1. Authorized roles who can view ANY student's results:
+  // SUPER_ADMIN, ADMIN, TEACHER, PRINCIPAL, HOD
+  const allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'PRINCIPAL', 'HOD'];
+  const hasGlobalAccess = userRoles.some(role => allowedRoles.includes(role));
+
+  if (!hasGlobalAccess) {
+    let isAuthorized = false;
+
+    // Check student ownership (if logged in as student or via shared parent account)
+    if (userRoles.includes('STUDENT')) {
+      const student = await prisma.student.findFirst({ where: { userId } });
+      if (student && student.id === studentId) {
+        isAuthorized = true;
+      }
+    }
+
+    // Check parent link by email/phone (if logged in as separate parent user)
+    if (!isAuthorized && userRoles.includes('PARENT')) {
+      const conditions = [];
+      if (req.user.email) conditions.push({ email: req.user.email });
+      if (req.user.phone) conditions.push({ phone: req.user.phone });
+
+      if (conditions.length > 0) {
+        const parent = await prisma.parent.findFirst({
+          where: { OR: conditions }
+        });
+        if (parent) {
+          const studentParent = await prisma.studentParent.findFirst({
+            where: {
+              studentId: studentId,
+              parentId: parent.id
+            }
+          });
+          if (studentParent) {
+            isAuthorized = true;
+          }
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      return res.status(403).json({
         success: false,
-        message: 'Forbidden: You can only view your own exam results' 
+        message: 'Forbidden: You do not have permission to view these exam results'
       });
     }
   }
