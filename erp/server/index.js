@@ -133,7 +133,7 @@ app.use('/api/', globalLimiter);
 // Strict rate limiter for auth endpoints (brute-force protection)
 const authLimiter = rateLimit({
   windowMs: 900000, // 15 minutes
-  max: 10, // 10 login attempts per 15 min
+  max: 5, // 5 login attempts per 15 min to prevent credential stuffing
   message: { success: false, error: 'Too many login attempts. Please try again after 15 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
