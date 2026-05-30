@@ -164,14 +164,29 @@ const getStudentDocuments = asyncHandler(async (req, res) => {
         }
     }
 
-    const documents = await prisma.studentDocument.findMany({
-        where: { studentId },
-        orderBy: { uploadedAt: 'desc' },
-    });
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const skip = (page - 1) * limit;
+
+    const [documents, total] = await Promise.all([
+        prisma.studentDocument.findMany({
+            where: { studentId },
+            orderBy: { uploadedAt: 'desc' },
+            skip,
+            take: limit
+        }),
+        prisma.studentDocument.count({ where: { studentId } })
+    ]);
 
     res.status(200).json({ 
         success: true,
-        documents 
+        documents,
+        pagination: {
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        }
     });
 });
 
