@@ -1,7 +1,7 @@
 require('dotenv').config();
 
 // ── Validate critical environment variables ──────────────────────────────
-const REQUIRED_ENV = ['JWT_SECRET', 'DATABASE_URL'];
+const REQUIRED_ENV = ['JWT_SECRET', 'DATABASE_URL', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'GEMINI_API_KEY'];
 const missing = REQUIRED_ENV.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.error(`\n❌ Missing required environment variables: ${missing.join(', ')}`);
