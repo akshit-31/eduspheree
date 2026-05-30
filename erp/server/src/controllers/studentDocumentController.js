@@ -102,9 +102,45 @@ const getStudentDocuments = asyncHandler(async (req, res) => {
     const { id: studentId } = req.params;
 
     // Check permissions: Student can see own, Parent can see linked student
-    if (req.user.role === 'STUDENT' || (req.user.roles && req.user.roles.includes('PARENT'))) {
-        const student = await prisma.student.findUnique({ where: { userId: req.user.id } });
-        if (!student || student.id !== studentId) {
+    const userRole = req.user.role;
+    const userRoles = req.user.roles || [userRole];
+
+    if (userRoles.includes('STUDENT') || userRoles.includes('PARENT')) {
+        let isAuthorized = false;
+
+        if (userRoles.includes('STUDENT')) {
+            const student = await prisma.student.findFirst({ 
+                where: { userId: req.user.id } 
+            });
+            if (student && student.id === studentId) {
+                isAuthorized = true;
+            }
+        }
+
+        if (!isAuthorized && userRoles.includes('PARENT')) {
+            const conditions = [];
+            if (req.user.email) conditions.push({ email: req.user.email });
+            if (req.user.phone) conditions.push({ phone: req.user.phone });
+
+            if (conditions.length > 0) {
+                const parent = await prisma.parent.findFirst({
+                    where: { OR: conditions }
+                });
+                if (parent) {
+                    const studentParent = await prisma.studentParent.findFirst({
+                        where: {
+                            studentId: studentId,
+                            parentId: parent.id
+                        }
+                    });
+                    if (studentParent) {
+                        isAuthorized = true;
+                    }
+                }
+            }
+        }
+
+        if (!isAuthorized) {
             return res.status(403).json({ 
                 success: false,
                 message: 'Access denied' 
