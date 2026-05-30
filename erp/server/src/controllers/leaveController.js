@@ -162,38 +162,7 @@ const createLeaveRequest = asyncHandler(async (req, res) => {
         });
     }
 
-    let balance = await prisma.leaveBalance.findFirst({
-        where: {
-            employeeId: userId,
-            leaveType,
-            academicYearId: currentYear.id
-        }
-    });
-
-    // Auto-initialize if missing
-    if (!balance && leaveType !== 'UNPAID') {
-        const defaultQuotas = { 'CL': 12, 'SL': 10, 'EL': 15, 'MATERNITY': 180 };
-        balance = await prisma.leaveBalance.create({
-            data: {
-                employeeId: userId,
-                leaveType,
-                academicYearId: currentYear.id,
-                total: defaultQuotas[leaveType] || 0,
-                used: 0,
-                pending: 0
-            }
-        });
-    }
-
-    if (leaveType !== 'UNPAID' && (!balance || (balance.total - balance.used - balance.pending) <= 0)) {
-        return res.status(400).json({ 
-            success: false,
-            message: `Insufficient ${leaveType} balance` 
-        });
-    }
-
     const days = countWorkingDays(start, end);
-
     if (days <= 0) {
         return res.status(400).json({ 
             success: false,
@@ -201,45 +170,112 @@ const createLeaveRequest = asyncHandler(async (req, res) => {
         });
     }
 
-    if (leaveType !== 'UNPAID' && (balance.total - balance.used - balance.pending) < days) {
-        return res.status(400).json({ 
-            success: false,
-            message: `Requested ${days} working days exceeds remaining balance` 
-        });
-    }
+    try {
+        const request = await prisma.$transaction(async (tx) => {
+            let balance = null;
 
-    // 2. Create the service request — store leaveType in metadata (JSON field)
-    //    so we never have to parse it from the subject string.
-    const request = await prisma.serviceRequest.create({
-        data: {
-            requestNumber: `LV-${Date.now().toString(36).toUpperCase()}-${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`,
-            requesterId: userId,
-            type: 'LEAVE',
-            subject: `${leaveType} Request: ${startDate} to ${endDate}`,
-            description: reason,
-            priority,
-            startDate: start,
-            endDate: end,
-            metadata: JSON.stringify({ leaveType, days }),
-            // ADMIN (Principal) can approve directly; all others go through ADMIN approval
-            status: 'PENDING_ADMIN',
+            if (leaveType !== 'UNPAID') {
+                // Find if a balance record exists
+                const existing = await tx.leaveBalance.findFirst({
+                    where: {
+                        employeeId: userId,
+                        leaveType,
+                        academicYearId: currentYear.id
+                    }
+                });
+
+                let balanceId;
+                if (!existing) {
+                    // Create if missing
+                    const defaultQuotas = { 'CL': 12, 'SL': 10, 'EL': 15, 'MATERNITY': 180 };
+                    const created = await tx.leaveBalance.create({
+                        data: {
+                            employeeId: userId,
+                            leaveType,
+                            academicYearId: currentYear.id,
+                            total: defaultQuotas[leaveType] || 0,
+                            used: 0,
+                            pending: 0
+                        }
+                    });
+                    balanceId = created.id;
+                } else {
+                    balanceId = existing.id;
+                }
+
+                // Lock the LeaveBalance row using SELECT ... FOR UPDATE
+                const lockedBalances = await tx.$queryRaw`
+                    SELECT * FROM "LeaveBalance" 
+                    WHERE "id" = ${balanceId} 
+                    FOR UPDATE
+                `;
+                balance = lockedBalances[0];
+
+                if (!balance) {
+                    throw new Error('Leave balance record not found');
+                }
+
+                // Perform check on locked balance
+                const remaining = balance.total - balance.used - balance.pending;
+                if (remaining <= 0) {
+                    throw new Error(`Insufficient ${leaveType} balance`);
+                }
+                if (remaining < days) {
+                    throw new Error(`Requested ${days} working days exceeds remaining balance`);
+                }
+            }
+
+            // Create the service request
+            const requestNum = `LV-${Date.now().toString(36).toUpperCase()}-${require('crypto').randomBytes(3).toString('hex').toUpperCase()}`;
+            const serviceRequest = await tx.serviceRequest.create({
+                data: {
+                    requestNumber: requestNum,
+                    requesterId: userId,
+                    type: 'LEAVE',
+                    subject: `${leaveType} Request: ${startDate} to ${endDate}`,
+                    description: reason,
+                    priority,
+                    startDate: start,
+                    endDate: end,
+                    metadata: JSON.stringify({ leaveType, days }),
+                    status: (role === 'TEACHER') ? 'PENDING_HOD' : 'PENDING_PRINCIPAL',
+                }
+            });
+
+            // Increment pending balance
+            if (leaveType !== 'UNPAID') {
+                await tx.leaveBalance.update({
+                    where: { id: balance.id },
+                    data: { pending: { increment: days } }
+                });
+            }
+
+            return serviceRequest;
+        });
+
+        logger.info(`Leave request ${request.requestNumber} created by user ${userId} for ${days} working days`);
+        return res.status(201).json({ 
+            success: true,
+            message: 'Leave request submitted', 
+            request 
+        });
+
+    } catch (err) {
+        logger.error(`Error creating leave request: ${err.message}`);
+        
+        // Handle specific balance errors and return 400
+        if (err.message.includes('balance') || err.message.includes('exceeds')) {
+            return res.status(400).json({
+                success: false,
+                message: err.message
+            });
         }
-    });
-
-    // 3. Mark balance as pending
-    if (leaveType !== 'UNPAID') {
-        await prisma.leaveBalance.update({
-            where: { id: balance.id },
-            data: { pending: { increment: days } }
+        
+        return res.status(500).json({
+            success: false,
+            message: 'An error occurred while processing leave request'
         });
     }
-
-    logger.info(`Leave request ${request.requestNumber} created by user ${userId} for ${days} working days`);
-    res.status(201).json({ 
-        success: true,
-        message: 'Leave request submitted', 
-        request 
-    });
 });
 
 /**
