@@ -7,6 +7,7 @@ const { validateAndNormalizeRoles } = require('../utils/userUtils');
 const { uploadToCloudinary } = require('../config/cloudinary');
 const AppError = require('../utils/AppError');
 const fs = require('fs');
+const { invalidateUserCache } = require('../middleware/auth');
 
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -318,7 +319,14 @@ class UserService {
             updatedAt: true
         };
 
-        return userRepository.update(id, updateData, select);
+        const updatedUser = await userRepository.update(id, updateData, select);
+        
+        // Fix Bug 17: Invalidate cache immediately on privilege or status changes
+        if (role !== undefined || roles !== undefined || isActive !== undefined) {
+            await invalidateUserCache(id);
+        }
+        
+        return updatedUser;
     }
 
     async deleteUser(id) {
@@ -327,6 +335,7 @@ class UserService {
             throw new AppError('User not found', 404);
         }
         await userRepository.softDelete(id);
+        await invalidateUserCache(id);
     }
 
     async updateUserRoles(id, { roles, primaryRole }) {
@@ -349,7 +358,7 @@ class UserService {
             throw new AppError('Students can only have the STUDENT role', 400);
         }
 
-        return userRepository.update(id, { role: newPrimaryRole, roles: roleCheck.roles }, {
+        const updatedUser = await userRepository.update(id, { role: newPrimaryRole, roles: roleCheck.roles }, {
             id: true,
             email: true,
             firstName: true,
@@ -357,6 +366,9 @@ class UserService {
             role: true,
             roles: true
         });
+        
+        await invalidateUserCache(id);
+        return updatedUser;
     }
 
     async getUsersByRole(role) {
