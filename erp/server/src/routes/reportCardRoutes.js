@@ -35,9 +35,9 @@ router.put('/:id/submit', requireRole('SUPER_ADMIN', 'ADMIN', 'TEACHER'), submit
 router.post('/bulk-submit', requireRole('SUPER_ADMIN', 'ADMIN', 'TEACHER'), bulkSubmitReportCards);
 
 // Approve / reject (principal only)
-router.put('/:id/approve', requireRole('SUPER_ADMIN'), approveReportCard);
-router.post('/bulk-approve', requireRole('SUPER_ADMIN'), bulkApproveReportCards);
-router.put('/:id/reject', requireRole('SUPER_ADMIN'), rejectReportCard);
+router.put('/:id/approve', requireRole('SUPER_ADMIN', 'PRINCIPAL'), approveReportCard);
+router.post('/bulk-approve', requireRole('SUPER_ADMIN', 'PRINCIPAL'), bulkApproveReportCards);
+router.put('/:id/reject', requireRole('SUPER_ADMIN', 'PRINCIPAL'), rejectReportCard);
 
 // Publish results to students (Class Teacher or Admin)
 router.post('/publish', requireRole('SUPER_ADMIN', 'ADMIN', 'TEACHER'), bulkPublishReportCards);

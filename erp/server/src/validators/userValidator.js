@@ -12,7 +12,9 @@ const registerSchema = z.object({
     lastName: z.string().min(1, 'Last name is required'),
     role: z.enum([
         'SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 
-        'ACCOUNTANT', 'LIBRARIAN', 'INVENTORY_MANAGER', 'HR_MANAGER', 'ADMISSION_MANAGER'
+        'ACCOUNTANT', 'LIBRARIAN', 'INVENTORY_MANAGER', 'HR_MANAGER', 
+        'ADMISSION_MANAGER', 'PRINCIPAL', 'HOD', 'STAFF', 
+        'NOTIFICATION_MANAGER', 'TRANSPORT_MANAGER', 'DRIVER'
     ]).optional(),
     roles: z.array(z.string()).optional(),
     phone: z.string().optional(),
