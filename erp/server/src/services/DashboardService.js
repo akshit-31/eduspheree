@@ -11,7 +11,7 @@ const { getCachedStats, setCachedStats } = require('../cache/dashboardCache');
 class DashboardService {
     async getDashboardStats(userRole, userId) {
         // ── Cache Check ──
-        const cached = getCachedStats(userRole, userId);
+        const cached = await getCachedStats(userRole, userId);
         if (cached) return cached;
 
         const today = getSchoolDate();
@@ -50,7 +50,7 @@ class DashboardService {
         }
 
         // ── Cache Set ──
-        setCachedStats(userRole, userId, result);
+        await setCachedStats(userRole, userId, result);
         return result;
     }
 

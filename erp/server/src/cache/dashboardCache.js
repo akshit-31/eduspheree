@@ -1,24 +1,32 @@
-const NodeCache = require('node-cache');
+const redis = require('../config/redis');
 
 /**
- * Dashboard Cache — In-memory cache for dashboard stats
+ * Dashboard Cache — Distributed cache for dashboard stats using Redis
  * 
  * Reduces 40+ DB queries per dashboard load to 0 on cache hit.
  * TTL: 30 seconds — stats are reasonably fresh while avoiding DB storms.
  * 
  * Cache keys are per-role and per-user to ensure correct data isolation.
  */
-const dashboardCache = new NodeCache({ stdTTL: 30, checkperiod: 60, useClones: true });
+const TTL_SECONDS = 30;
 
 /**
  * Get cached dashboard stats
  * @param {string} role - User role
  * @param {string} userId - User ID (for student/teacher-specific stats)
- * @returns {object|undefined} Cached stats or undefined
+ * @returns {Promise<object|undefined>} Cached stats or undefined
  */
-function getCachedStats(role, userId) {
+async function getCachedStats(role, userId) {
   const key = `dashboard:${role}:${userId}`;
-  return dashboardCache.get(key);
+  const data = await redis.get(key);
+  if (data) {
+    try {
+      return JSON.parse(data);
+    } catch (e) {
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -27,29 +35,30 @@ function getCachedStats(role, userId) {
  * @param {string} userId - User ID
  * @param {object} stats - Stats object to cache
  */
-function setCachedStats(role, userId, stats) {
+async function setCachedStats(role, userId, stats) {
   const key = `dashboard:${role}:${userId}`;
-  dashboardCache.set(key, stats);
+  await redis.set(key, JSON.stringify(stats), 'EX', TTL_SECONDS);
 }
 
 /**
  * Invalidate dashboard cache for a specific user
  * @param {string} userId - User ID to invalidate
  */
-function invalidateDashboardCache(userId) {
-  const keys = dashboardCache.keys();
-  keys.forEach(key => {
-    if (key.includes(userId)) {
-      dashboardCache.del(key);
-    }
-  });
+async function invalidateDashboardCache(userId) {
+  const keys = await redis.keys(`dashboard:*:${userId}*`);
+  for (const key of keys) {
+    await redis.del(key);
+  }
 }
 
 /**
  * Invalidate all dashboard caches (e.g., after bulk operations)
  */
-function invalidateAllDashboardCaches() {
-  dashboardCache.flushAll();
+async function invalidateAllDashboardCaches() {
+  const keys = await redis.keys(`dashboard:*`);
+  for (const key of keys) {
+    await redis.del(key);
+  }
 }
 
 module.exports = {

@@ -1,17 +1,16 @@
 const jwt = require('jsonwebtoken');
-const NodeCache = require('node-cache');
-
+const redis = require('../config/redis');
 const prisma = require('../config/database');
 
-// ── In-memory user session cache (60s TTL) ──
-// Eliminates a DB roundtrip on every authenticated request
-const userCache = new NodeCache({ stdTTL: 60, checkperiod: 120, useClones: false });
+// ── Distributed user session cache (60s TTL) ──
+// Eliminates a DB roundtrip on every authenticated request while supporting horizontal scaling
+const TTL_SECONDS = 60;
 
 /**
  * Invalidate a user's cached session (call on logout, role change, deactivation)
  */
-const invalidateUserCache = (userId) => {
-  userCache.del(`user:${userId}`);
+const invalidateUserCache = async (userId) => {
+  await redis.del(`user:${userId}`);
 };
 
 const validateTokenAndFetchUser = async (token) => {
@@ -19,7 +18,16 @@ const validateTokenAndFetchUser = async (token) => {
 
   // --- Cached User Lookup ---
   const cacheKey = `user:${decoded.userId}`;
-  let user = userCache.get(cacheKey);
+  const cachedData = await redis.get(cacheKey);
+  let user;
+  
+  if (cachedData) {
+    try {
+      user = JSON.parse(cachedData);
+    } catch (e) {
+      user = null;
+    }
+  }
 
   if (!user) {
     // Cache miss — fetch from DB and cache for 60s
@@ -33,7 +41,7 @@ const validateTokenAndFetchUser = async (token) => {
     });
 
     if (user) {
-      userCache.set(cacheKey, user);
+      await redis.set(cacheKey, JSON.stringify(user), 'EX', TTL_SECONDS);
     }
   }
 
@@ -42,7 +50,7 @@ const validateTokenAndFetchUser = async (token) => {
   }
 
   if (user.isActive === false) {
-    invalidateUserCache(user.id);
+    await invalidateUserCache(user.id);
     const error = new Error('Institutional account is currently deactivated');
     error.statusCode = 403;
     throw error;
