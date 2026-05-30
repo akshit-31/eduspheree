@@ -224,10 +224,11 @@ const deleteDocument = asyncHandler(async (req, res) => {
         });
     }
 
-    // Extract public ID from Cloudinary URL
+    // Extract public ID from Cloudinary URL correctly by removing only the last extension
     const parts = document.fileUrl.split('/');
     const fileNameWithExt = parts[parts.length - 1];
-    const publicId = `edusphere/students/${document.studentId}/documents/${fileNameWithExt.split('.')[0]}`;
+    const fileNameWithoutExt = fileNameWithExt.substring(0, fileNameWithExt.lastIndexOf('.'));
+    const publicId = `edusphere/students/${document.studentId}/documents/${fileNameWithoutExt}`;
 
     // Delete from Cloudinary
     await deleteFromCloudinary(publicId);
