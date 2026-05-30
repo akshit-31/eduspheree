@@ -70,6 +70,8 @@ const createOrder = asyncHandler(async (req, res) => {
             ledgerId,
             studentId: ledger.studentId,
             feeType: ledger.feeStructure.name,
+            forMonth: String(req.body.forMonth || getSchoolDate().getMonth() + 1),
+            forYear: String(req.body.forYear || getSchoolDate().getFullYear()),
         },
     };
 
@@ -155,8 +157,8 @@ const verifyPayment = asyncHandler(async (req, res) => {
             amount: amountPaid,
             paymentMode: 'ONLINE',
             transactionId: razorpayPaymentId,
-            forMonth: getSchoolDate().getMonth() + 1,
-            forYear: getSchoolDate().getFullYear(),
+            forMonth: parseInt(rpOrder.notes?.forMonth, 10) || getSchoolDate().getMonth() + 1,
+            forYear: parseInt(rpOrder.notes?.forYear, 10) || getSchoolDate().getFullYear(),
         },
         userId,
     );
