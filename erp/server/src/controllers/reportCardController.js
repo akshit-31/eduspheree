@@ -292,6 +292,7 @@ const rejectReportCard = asyncHandler(async (req, res) => {
 });
 
 // Download report card as PDF
+// Download report card as PDF
 const downloadReportCard = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -302,7 +303,7 @@ const downloadReportCard = asyncHandler(async (req, res) => {
                 include: {
                     user: { select: { firstName: true, lastName: true } },
                     section: { select: { name: true } },
-                    class: { select: { name: true } },
+                    currentClass: { select: { name: true } },
                 },
             },
             exam: {
@@ -324,21 +325,69 @@ const downloadReportCard = asyncHandler(async (req, res) => {
         });
     }
 
-    // IDOR Check: Students can only download their own report card
-    if (req.user.role === 'STUDENT') {
-        const student = await prisma.student.findFirst({ where: { userId: req.user.userId } });
-        if (!student || reportCard.studentId !== student.id) {
-            return res.status(403).json({ 
-                success: false,
-                message: 'Forbidden: You can only download your own report card' 
-            });
+    // IDOR Check: Determine if the requester is authorized to download this report card
+    const userId = req.user.userId || req.user.id;
+    const userRole = req.user.role;
+    const userRoles = req.user.roles || [userRole];
+
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'PRINCIPAL', 'HOD'];
+    const hasGlobalAccess = userRoles.some(role => allowedRoles.includes(role));
+
+    if (!hasGlobalAccess) {
+        let isAuthorized = false;
+
+        // Check student ownership
+        if (userRoles.includes('STUDENT')) {
+            const student = await prisma.student.findFirst({ where: { userId } });
+            if (student && reportCard.studentId === student.id) {
+                // Students can only download if it is PUBLISHED
+                if (reportCard.status === 'PUBLISHED') {
+                    isAuthorized = true;
+                } else {
+                    return res.status(403).json({ 
+                        success: false,
+                        message: 'Forbidden: Report card is not yet published' 
+                    });
+                }
+            }
         }
-        
-        // Students can only download if it is PUBLISHED
-        if (reportCard.status !== 'PUBLISHED') {
+
+        // Check parent link by email/phone (if logged in as separate parent user)
+        if (!isAuthorized && userRoles.includes('PARENT')) {
+            const conditions = [];
+            if (req.user.email) conditions.push({ email: req.user.email });
+            if (req.user.phone) conditions.push({ phone: req.user.phone });
+
+            if (conditions.length > 0) {
+                const parent = await prisma.parent.findFirst({
+                    where: { OR: conditions }
+                });
+                if (parent) {
+                    const studentParent = await prisma.studentParent.findFirst({
+                        where: {
+                            studentId: reportCard.studentId,
+                            parentId: parent.id
+                        }
+                    });
+                    if (studentParent) {
+                        // Parents can only download if it is PUBLISHED
+                        if (reportCard.status === 'PUBLISHED') {
+                            isAuthorized = true;
+                        } else {
+                            return res.status(403).json({
+                                success: false,
+                                message: 'Forbidden: Report card is not yet published'
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!isAuthorized) {
             return res.status(403).json({ 
                 success: false,
-                message: 'Forbidden: Report card is not yet published' 
+                message: 'Forbidden: You do not have permission to download this report card' 
             });
         }
     }
@@ -346,14 +395,21 @@ const downloadReportCard = asyncHandler(async (req, res) => {
     // Fetch detailed marks for this student and exam
     const examResults = await prisma.examMark.findMany({
         where: {
-            studentId: reportCard.studentId,
-            examSubject: { examId: reportCard.examId },
-        },
-        include: {
-            examSubject: {
-                include: { subject: { select: { name: true } } },
+            examResult: {
+                studentId: reportCard.studentId,
+                examId: reportCard.examId,
             },
         },
+    });
+
+    const examSubjects = await prisma.examSubject.findMany({
+        where: { examId: reportCard.examId },
+        include: { subject: { select: { code: true } } },
+    });
+
+    const subjectPassMap = new Map();
+    examSubjects.forEach(es => {
+        subjectPassMap.set(es.subject.code, es.passMarks);
     });
 
     // Prepare data for PDF generator
@@ -365,23 +421,23 @@ const downloadReportCard = asyncHandler(async (req, res) => {
     const pdfData = {
         student: {
             name: `${reportCard.student.user.firstName} ${reportCard.student.user.lastName}`,
-            admissionNo: reportCard.student.admissionNo,
+            admissionNo: reportCard.student.admissionNumber,
         },
         exam: {
             name: reportCard.exam.name,
         },
         term: reportCard.exam.term?.name || '-',
-        class: reportCard.student.class?.name || '-',
+        class: reportCard.student.currentClass?.name || '-',
         section: reportCard.student.section?.name || '-',
         academicYear: reportCard.exam.academicYear?.name || '-',
         results: examResults.map(m => ({
-            subjectName: m.examSubject.subject.name,
+            subjectName: m.subjectName,
             theoryObtained: m.theoryObtained,
             practicalObtained: m.practicalObtained,
             internalObtained: m.internalObtained,
             obtainedMarks: m.obtainedMarks,
-            totalMarks: m.examSubject.totalMarks,
-            passMarks: m.examSubject.passMarks,
+            totalMarks: m.totalMarks,
+            passMarks: subjectPassMap.get(m.subjectCode) || 33,
             grade: m.grade,
             isAbsent: m.isAbsent,
             absenceType: m.absenceType,
