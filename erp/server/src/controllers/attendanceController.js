@@ -29,9 +29,10 @@ const markAttendance = asyncHandler(async (req, res) => {
 // Get attendance for a date
 const getAttendanceByDate = asyncHandler(async (req, res) => {
   const query = { ...req.query };
-  if (req.user.role === 'TEACHER') {
+  const isPrivileged = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+  if (!isPrivileged) {
     if (query.attendeeType && query.attendeeType !== 'STUDENT') {
-      return res.status(403).json({ success: false, error: 'Teachers can only view STUDENT attendance' });
+      return res.status(403).json({ success: false, error: 'Only admins can view non-student attendance' });
     }
     query.attendeeType = 'STUDENT';
   }
@@ -93,9 +94,10 @@ const getAttendanceReport = asyncHandler(async (req, res) => {
 
 // Create a daily attendance slot for a class
 const createSlot = asyncHandler(async (req, res) => {
-  if (req.user.role === 'TEACHER') {
+  const isPrivileged = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+  if (!isPrivileged) {
     if (req.body.attendeeType && req.body.attendeeType !== 'STUDENT') {
-      return res.status(403).json({ success: false, error: 'Teachers can only create STUDENT slots' });
+      return res.status(403).json({ success: false, error: 'Only admins can create non-student slots' });
     }
     req.body.attendeeType = 'STUDENT';
   }
@@ -111,9 +113,10 @@ const createSlot = asyncHandler(async (req, res) => {
 // List attendance slots
 const getSlots = asyncHandler(async (req, res) => {
   const query = { ...req.query };
-  if (req.user.role === 'TEACHER') {
+  const isPrivileged = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+  if (!isPrivileged) {
     if (query.attendeeType && query.attendeeType !== 'STUDENT') {
-      return res.status(403).json({ success: false, error: 'Teachers can only view STUDENT slots' });
+      return res.status(403).json({ success: false, error: 'Only admins can view non-student slots' });
     }
     query.attendeeType = 'STUDENT';
   }
