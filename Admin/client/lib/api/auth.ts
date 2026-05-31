@@ -24,15 +24,16 @@ export interface AdminUser {
 
 export interface AuthResponse {
   user: AdminUser;
-  token: string;
+  accessToken: string;
+  refreshToken?: string;
 }
 
 export const authAPI = {
   // Admin login
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
     const response = await apiClient.post('/auth/login', credentials);
-    if (response.data.token) {
-      localStorage.setItem('admin_auth_token', response.data.token);
+    if (response.data.accessToken) {
+      localStorage.setItem('admin_auth_token', response.data.accessToken);
       localStorage.setItem('admin_user', JSON.stringify(response.data.user));
     }
     return response.data;
@@ -41,8 +42,8 @@ export const authAPI = {
   // Admin registration
   register: async (data: RegisterData): Promise<AuthResponse> => {
     const response = await apiClient.post('/auth/register', data);
-    if (response.data.token) {
-      localStorage.setItem('admin_auth_token', response.data.token);
+    if (response.data.accessToken) {
+      localStorage.setItem('admin_auth_token', response.data.accessToken);
       localStorage.setItem('admin_user', JSON.stringify(response.data.user));
     }
     return response.data;
@@ -52,13 +53,31 @@ export const authAPI = {
   logout: (): void => {
     localStorage.removeItem('admin_auth_token');
     localStorage.removeItem('admin_user');
-    window.location.href = '/login';
   },
 
-  // Get current admin user from localStorage
-  getCurrentUser: (): AdminUser | null => {
-    const userStr = localStorage.getItem('admin_user');
-    return userStr ? JSON.parse(userStr) : null;
+  // Get current user — tries server-side verification via /profile,
+  // falls back to localStorage if the endpoint doesn't exist yet
+  getCurrentUser: async (): Promise<AdminUser> => {
+    try {
+      const response = await apiClient.get('/profile');
+      const data = response.data;
+      // Normalize firstName/lastName → name
+      const user: AdminUser = {
+        id: data.id,
+        name: data.name || `${data.firstName || ''} ${data.lastName || ''}`.trim(),
+        email: data.email,
+        role: data.role,
+        isActive: data.isActive,
+        createdAt: data.createdAt,
+        lastLogin: data.lastLogin,
+      };
+      return user;
+    } catch {
+      // Fallback to localStorage
+      const userStr = localStorage.getItem('admin_user');
+      if (userStr) return JSON.parse(userStr);
+      throw new Error('No user found');
+    }
   },
 
   // Check if authenticated

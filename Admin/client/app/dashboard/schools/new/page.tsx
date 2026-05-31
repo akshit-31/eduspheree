@@ -83,7 +83,10 @@ export default function NewSchoolPage() {
       toast.success('School created successfully');
       router.push('/dashboard/schools');
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Failed to create school';
+      let message = error.response?.data?.message || 'Failed to create school';
+      if (Array.isArray(message)) {
+        message = message.join(', ');
+      }
       toast.error(message);
     } finally {
       setIsLoading(false);

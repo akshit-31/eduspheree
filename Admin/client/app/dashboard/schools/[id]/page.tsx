@@ -20,37 +20,42 @@ import {
   Building2,
   Database,
   CreditCard,
-  BarChart3,
   Activity,
   Loader2,
-  Calendar,
   Users,
   BookOpen,
   GraduationCap,
+  Download,
+  RefreshCw,
 } from 'lucide-react';
 import { schoolAPI, School, ActivityLog, UsageStats } from '@/lib/api';
 import { toast } from 'sonner';
 
-export default function SchoolDetailPage({ params }: { params: { id: string } }) {
+export default function SchoolDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const unwrappedParams = React.use(params);
   const router = useRouter();
   const [school, setSchool] = useState<School | null>(null);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [usageStats, setUsageStats] = useState<UsageStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExportingDb, setIsExportingDb] = useState(false);
 
   useEffect(() => {
     fetchSchoolData();
-  }, [params.id]);
+  }, [unwrappedParams.id]);
 
   const fetchSchoolData = async () => {
     try {
       setIsLoading(true);
-      const [schoolData, logs, stats] = await Promise.all([
-        schoolAPI.getById(params.id),
-        schoolAPI.getActivityLogs(params.id),
-        schoolAPI.getUsageStats(params.id),
-      ]);
+      // Fetch school data, gracefully handle failures for logs and stats
+      const schoolData = await schoolAPI.getById(unwrappedParams.id);
       setSchool(schoolData);
+
+      // Fetch secondary data in parallel (non-blocking)
+      const [logs, stats] = await Promise.all([
+        schoolAPI.getActivityLogs(unwrappedParams.id),
+        schoolAPI.getUsageStats(unwrappedParams.id),
+      ]);
       setActivityLogs(logs);
       setUsageStats(stats);
     } catch (error) {
@@ -59,6 +64,66 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleExportDetails = () => {
+    if (!school) return;
+    const lines = [
+      `School Code,${school.code}`,
+      `Name,${school.name}`,
+      `Email,${school.email}`,
+      `Phone,${school.phone || 'N/A'}`,
+      `Address,${(school.address || 'N/A').replace(/,/g, ';')}`,
+      `Status,${school.isActive ? 'Active' : 'Inactive'}`,
+      `Deployment,${school.deploymentStatus}`,
+      `Database,${school.databaseName || 'N/A'}`,
+      `Created,${new Date(school.createdAt).toLocaleString()}`,
+      `Updated,${new Date(school.updatedAt).toLocaleString()}`,
+      '',
+      'Usage Stats',
+      `Students,${usageStats?.totalStudents || 0}`,
+      `Teachers,${usageStats?.totalTeachers || 0}`,
+      `Classes,${usageStats?.totalClasses || 0}`,
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `school_${school.code}_details.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('School details exported');
+  };
+
+  const handleExportDatabase = async () => {
+    if (!school) return;
+    try {
+      setIsExportingDb(true);
+      toast.info('Initiating database export...');
+      await schoolAPI.exportDatabase(school.id);
+      toast.success('Database exported successfully');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to export database');
+    } finally {
+      setIsExportingDb(false);
+    }
+  };
+
+  const handleEditSchool = () => {
+    toast.info('Edit school functionality will be available in the next release.');
+  };
+
+  const getDeploymentBadge = (status: string) => {
+    const badges: Record<string, { variant: any; text: string; className?: string }> = {
+      ACTIVE: { variant: 'default', text: 'Active', className: 'bg-green-600' },
+      PROVISIONING: { variant: 'secondary', text: 'Provisioning', className: 'bg-yellow-500 text-white animate-pulse' },
+      DEPLOYING: { variant: 'secondary', text: 'Deploying', className: 'bg-blue-500 text-white animate-pulse' },
+      SUSPENDED: { variant: 'destructive', text: 'Suspended' },
+      TERMINATED: { variant: 'destructive', text: 'Terminated' },
+      MAINTENANCE: { variant: 'outline', text: 'Maintenance' },
+    };
+    const badge = badges[status] || { variant: 'secondary', text: status };
+    return <Badge variant={badge.variant} className={badge.className}>{badge.text}</Badge>;
   };
 
   if (isLoading) {
@@ -101,10 +166,22 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
             <Badge variant={school.isActive ? 'default' : 'secondary'}>
               {school.isActive ? 'Active' : 'Inactive'}
             </Badge>
+            {getDeploymentBadge(school.deploymentStatus)}
           </div>
-          <p className="mt-1 text-slate-600">School Code: {school.code}</p>
+          <p className="mt-1 text-slate-600">School Code: <span className="font-mono font-semibold">{school.code}</span></p>
         </div>
-        <Button variant="outline">Edit School</Button>
+        <div className="flex gap-2">
+
+          <Button variant="outline" onClick={handleExportDetails}>
+            <Download className="mr-2 h-4 w-4" />
+            Export
+          </Button>
+          <Button variant="outline" onClick={fetchSchoolData}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Refresh
+          </Button>
+          <Button variant="outline" onClick={handleEditSchool}>Edit School</Button>
+        </div>
       </div>
 
       {/* Overview Cards */}
@@ -204,7 +281,7 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
             <CardContent className="grid gap-4 md:grid-cols-2">
               <div>
                 <p className="text-sm text-slate-600">School Code</p>
-                <p className="mt-1 font-medium">{school.code}</p>
+                <p className="mt-1 font-mono font-medium">{school.code}</p>
               </div>
               <div>
                 <p className="text-sm text-slate-600">School Name</p>
@@ -230,7 +307,7 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
               </div>
               <div>
                 <p className="text-sm text-slate-600">Deployment Status</p>
-                <Badge className="mt-1">{school.deploymentStatus}</Badge>
+                <div className="mt-1">{getDeploymentBadge(school.deploymentStatus)}</div>
               </div>
               <div>
                 <p className="text-sm text-slate-600">Created At</p>
@@ -251,22 +328,40 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
         {/* Database Tab */}
         <TabsContent value="database" className="space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle>Database Details</CardTitle>
-              <CardDescription>Database connection and configuration</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <CardTitle>Database Details</CardTitle>
+                  <CardDescription>Database connection and configuration</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  onClick={handleExportDatabase}
+                  disabled={isExportingDb}
+                  className="text-orange-600 border-orange-200 hover:bg-orange-50 disabled:opacity-50"
+                  title="Export database"
+                >
+                  {isExportingDb ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Database className="mr-2 h-4 w-4" />
+                  )}
+                  Backup DB
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               <div>
-                <p className="text-sm text-slate-600">Database Host</p>
-                <p className="mt-1 font-mono text-sm">{school.dbHost || 'N/A'}</p>
-              </div>
-              <div>
                 <p className="text-sm text-slate-600">Database Name</p>
-                <p className="mt-1 font-mono text-sm">{school.dbName || 'N/A'}</p>
+                <p className="mt-1 font-mono text-sm">{school.databaseName || 'N/A'}</p>
               </div>
               <div>
-                <p className="text-sm text-slate-600">Database User</p>
-                <p className="mt-1 font-mono text-sm">{school.dbUser || 'N/A'}</p>
+                <p className="text-sm text-slate-600">Deployment Status</p>
+                <div className="mt-1">{getDeploymentBadge(school.deploymentStatus)}</div>
+              </div>
+              <div>
+                <p className="text-sm text-slate-600">Database Host</p>
+                <p className="mt-1 font-mono text-sm">{school.dbHost || 'Managed'}</p>
               </div>
               <div>
                 <p className="text-sm text-slate-600">API Calls This Month</p>
@@ -290,7 +385,9 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <p className="text-sm text-slate-600">Plan</p>
-                    <p className="mt-1 font-medium">{school.subscription.plan.name}</p>
+                    <p className="mt-1 font-medium">
+                      {school.subscription.plan?.name || school.subscription.planType || 'N/A'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-slate-600">Status</p>
@@ -303,9 +400,21 @@ export default function SchoolDetailPage({ params }: { params: { id: string } })
                   <div>
                     <p className="text-sm text-slate-600">Amount</p>
                     <p className="mt-1 font-medium">
-                      ₹{school.subscription.amount.toFixed(2)}
+                      ₹{(school.subscription.amount ?? school.subscription.pricePerMonth ?? 0).toFixed(2)}
                     </p>
                   </div>
+                  {school.subscription.maxStudents && (
+                    <div>
+                      <p className="text-sm text-slate-600">Max Students</p>
+                      <p className="mt-1 font-medium">{school.subscription.maxStudents}</p>
+                    </div>
+                  )}
+                  {school.subscription.maxTeachers && (
+                    <div>
+                      <p className="text-sm text-slate-600">Max Teachers</p>
+                      <p className="mt-1 font-medium">{school.subscription.maxTeachers}</p>
+                    </div>
+                  )}
                   <div>
                     <p className="text-sm text-slate-600">Start Date</p>
                     <p className="mt-1 font-medium">

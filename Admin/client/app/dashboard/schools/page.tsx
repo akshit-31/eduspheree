@@ -31,6 +31,8 @@ import {
   CheckCircle,
   XCircle,
   Loader2,
+  Download,
+  RefreshCw,
 } from 'lucide-react';
 import { schoolAPI, School } from '@/lib/api';
 import { toast } from 'sonner';
@@ -41,6 +43,7 @@ export default function SchoolsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     fetchSchools();
@@ -96,15 +99,34 @@ export default function SchoolsPage() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+      await schoolAPI.exportCSV();
+      toast.success('Schools data exported successfully');
+    } catch (error) {
+      toast.error('Failed to export schools data');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const getDeploymentBadge = (status: string) => {
-    const badges: Record<string, { variant: any; text: string }> = {
-      DEPLOYED: { variant: 'default', text: 'Deployed' },
-      PENDING: { variant: 'secondary', text: 'Pending' },
+    const badges: Record<string, { variant: any; text: string; className?: string }> = {
+      ACTIVE: { variant: 'default', text: 'Active', className: 'bg-green-600' },
+      PROVISIONING: { variant: 'secondary', text: 'Provisioning', className: 'bg-yellow-500 text-white animate-pulse' },
+      DEPLOYING: { variant: 'secondary', text: 'Deploying', className: 'bg-blue-500 text-white animate-pulse' },
+      SUSPENDED: { variant: 'destructive', text: 'Suspended' },
+      TERMINATED: { variant: 'destructive', text: 'Terminated' },
+      MAINTENANCE: { variant: 'outline', text: 'Maintenance' },
+      // Legacy mappings
+      DEPLOYED: { variant: 'default', text: 'Deployed', className: 'bg-green-600' },
+      PENDING: { variant: 'secondary', text: 'Pending', className: 'bg-yellow-500 text-white' },
       FAILED: { variant: 'destructive', text: 'Failed' },
       INACTIVE: { variant: 'outline', text: 'Inactive' },
     };
-    const badge = badges[status] || badges.PENDING;
-    return <Badge variant={badge.variant}>{badge.text}</Badge>;
+    const badge = badges[status] || badges.PROVISIONING;
+    return <Badge variant={badge.variant} className={badge.className}>{badge.text}</Badge>;
   };
 
   return (
@@ -115,12 +137,25 @@ export default function SchoolsPage() {
           <h1 className="text-3xl font-bold text-slate-900">Schools</h1>
           <p className="mt-1 text-slate-600">Manage all schools in the system</p>
         </div>
-        <Link href="/dashboard/schools/new">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Add School
+        <div className="flex items-center gap-3">
+          <Button variant="outline" onClick={handleExport} disabled={isExporting || schools.length === 0}>
+            {isExporting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            Export CSV
           </Button>
-        </Link>
+          <Button variant="outline" size="icon" onClick={fetchSchools} disabled={isLoading}>
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+          </Button>
+          <Link href="/dashboard/schools/new">
+            <Button>
+              <Plus className="mr-2 h-4 w-4" />
+              Add School
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Search and Filters */}
@@ -175,7 +210,7 @@ export default function SchoolsPage() {
                 {filteredSchools.length > 0 ? (
                   filteredSchools.map((school) => (
                     <TableRow key={school.id}>
-                      <TableCell className="font-medium">{school.code}</TableCell>
+                      <TableCell className="font-medium font-mono text-sm">{school.code}</TableCell>
                       <TableCell>{school.name}</TableCell>
                       <TableCell>{school.email}</TableCell>
                       <TableCell>
@@ -185,7 +220,7 @@ export default function SchoolsPage() {
                       </TableCell>
                       <TableCell>{getDeploymentBadge(school.deploymentStatus)}</TableCell>
                       <TableCell>
-                        {school.subscription?.plan?.name || 'No Plan'}
+                        {school.subscription?.plan?.name || school.subscription?.planType || 'No Plan'}
                       </TableCell>
                       <TableCell>{school.studentCount || 0}</TableCell>
                       <TableCell className="text-right">

@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const loadUser = async () => {
       try {
-        const token = localStorage.getItem('admin_token');
+        const token = localStorage.getItem('admin_auth_token');
         const savedUser = localStorage.getItem('admin_user');
 
         if (token && savedUser) {
@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem('admin_user', JSON.stringify(currentUser));
           } catch (error) {
             // Token invalid, clear everything
-            localStorage.removeItem('admin_token');
+            localStorage.removeItem('admin_auth_token');
             localStorage.removeItem('admin_user');
             setUser(null);
           }
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await authAPI.login({ email, password });
 
       setUser(response.user);
-      localStorage.setItem('admin_token', response.token);
+      localStorage.setItem('admin_auth_token', response.accessToken);
       localStorage.setItem('admin_user', JSON.stringify(response.user));
 
       toast.success('Logged in successfully');
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await authAPI.register({ name, email, password });
 
       setUser(response.user);
-      localStorage.setItem('admin_token', response.token);
+      localStorage.setItem('admin_auth_token', response.accessToken);
       localStorage.setItem('admin_user', JSON.stringify(response.user));
 
       toast.success('Registration successful');
@@ -97,12 +97,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await authAPI.logout();
+      authAPI.logout(); // Synchronous — just clears localStorage
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
       setUser(null);
-      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_auth_token');
       localStorage.removeItem('admin_user');
       toast.success('Logged out successfully');
       router.push('/login');

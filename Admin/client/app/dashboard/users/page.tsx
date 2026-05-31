@@ -201,8 +201,8 @@ export default function UsersPage() {
   };
 
   const filteredUsers = users.filter((user) => {
-    const name = user.name.toLowerCase();
-    const email = user.email.toLowerCase();
+    const name = (user.name || '').toLowerCase();
+    const email = (user.email || '').toLowerCase();
     const searchLower = search.toLowerCase();
 
     return name.includes(searchLower) || email.includes(searchLower);
