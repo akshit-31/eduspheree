@@ -490,7 +490,7 @@ model AttendanceRecord {
   subject       Subject?         @relation(fields: [subjectId], references: [id])
   teacher       Teacher?         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
-  @@index([studentId, date])
+  @@unique([studentId, date])
   @@index([teacherId, date])
   @@index([staffId, date])
   @@index([date])

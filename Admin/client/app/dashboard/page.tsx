@@ -236,7 +236,7 @@ export default function DashboardPage() {
               {analytics?.recentSchools?.length > 0 ? (
                 analytics.recentSchools.slice(0, 5).map((school: any) => (
                   <TableRow key={school.id}>
-                    <TableCell className="font-medium">{school.code}</TableCell>
+                    <TableCell className="font-medium font-mono text-sm">{school.code}</TableCell>
                     <TableCell>{school.name}</TableCell>
                     <TableCell>{school.email}</TableCell>
                     <TableCell>
