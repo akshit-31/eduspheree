@@ -58,6 +58,10 @@ export class CreateSchoolDto {
   @IsOptional()
   @IsString()
   timezone?: string;
+
+  @IsOptional()
+  @IsString()
+  databaseUrl?: string;
 }
 
 export class UpdateSchoolDto {
@@ -96,4 +100,8 @@ export class UpdateSchoolDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsString()
+  databaseUrl?: string;
 }

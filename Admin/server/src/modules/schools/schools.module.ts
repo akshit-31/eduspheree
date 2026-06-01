@@ -3,6 +3,8 @@ import { BullModule } from '@nestjs/bull';
 import { SchoolsService } from './schools.service';
 import { SchoolsController } from './schools.controller';
 import { ProvisioningProcessor } from './provisioning.processor';
+import { TenantProxyService } from './tenant-proxy.service';
+import { SubscriptionCheckController } from './subscription-check.controller';
 
 @Module({
   imports: [
@@ -10,8 +12,8 @@ import { ProvisioningProcessor } from './provisioning.processor';
       name: 'provisioning',
     }),
   ],
-  controllers: [SchoolsController],
-  providers: [SchoolsService, ProvisioningProcessor],
-  exports: [SchoolsService],
+  controllers: [SchoolsController, SubscriptionCheckController],
+  providers: [SchoolsService, ProvisioningProcessor, TenantProxyService],
+  exports: [SchoolsService, TenantProxyService],
 })
 export class SchoolsModule {}

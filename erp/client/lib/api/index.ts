@@ -27,3 +27,4 @@ export * from './communication';
 export * from './sensor';
 export * from './assignment';
 export * from './timetable';
+export * from './subscription';

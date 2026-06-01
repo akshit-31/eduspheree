@@ -160,4 +160,24 @@ export class MailerService {
       `,
     });
   }
+
+  async sendSubscriptionExpiredEmail(
+    to: string,
+    schoolName: string,
+    expiryDate: string,
+  ): Promise<void> {
+    await this.sendMail({
+      to,
+      subject: `Subscription Expired — ${schoolName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #DC2626;">🚨 Subscription Expired</h2>
+          <p>The subscription for <strong>${schoolName}</strong> expired on <strong>${expiryDate}</strong>.</p>
+          <p>Please renew the subscription immediately. The school's ERP will display an expiration warning until renewed.</p>
+          <hr />
+          <p style="color: #6B7280; font-size: 12px;">EduSphere Admin Portal</p>
+        </div>
+      `,
+    });
+  }
 }

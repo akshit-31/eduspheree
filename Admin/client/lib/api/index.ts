@@ -33,10 +33,7 @@ export interface CreateSchoolData {
   email: string;
   phone?: string;
   address?: string;
-  dbHost: string;
-  dbName: string;
-  dbUser: string;
-  dbPassword: string;
+  databaseUrl: string;
   subscriptionPlanId: string;
   adminName: string;
   adminEmail: string;
@@ -279,6 +276,7 @@ export const schoolAPI = {
       email: data.email,
       phone: data.phone || '0000000000',
       address: data.address,
+      databaseUrl: data.databaseUrl,
     };
     const response = await apiClient.post('/schools', payload);
     return normalizeSchool(response.data);
@@ -356,19 +354,59 @@ export const schoolAPI = {
     URL.revokeObjectURL(url);
   },
 
-  // Export school database as JSON
-  exportDatabase: async (id: string): Promise<void> => {
-    const response = await apiClient.get(`/schools/${id}/export-data`);
-    const data = response.data;
-    const jsonString = JSON.stringify(data, null, 2);
+  // Export school database as Excel
+  exportDatabase: async (id: string, options?: { type?: string, classId?: string }): Promise<void> => {
+    const params = new URLSearchParams();
+    if (options?.type) params.append('type', options.type);
+    if (options?.classId) params.append('classId', options.classId);
     
-    const blob = new Blob([jsonString], { type: 'application/json' });
+    const response = await apiClient.get(`/schools/${id}/export-data?${params.toString()}`, {
+      responseType: 'blob'
+    });
+    const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
+    
+    // Try to get filename from content-disposition header if available, otherwise use a fallback
+    let filename = `school_${id}_database_backup.xlsx`;
+    const contentDisposition = response.headers['content-disposition'];
+    if (contentDisposition) {
+      const match = contentDisposition.match(/filename="(.+)"/);
+      if (match && match[1]) {
+        filename = match[1];
+      }
+    }
+    
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${data.school?.code || 'school'}_database_backup_${new Date().toISOString().split('T')[0]}.json`;
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
+  },
+
+  // Tenant Proxy Data Endpoints
+  getStudents: async (id: string): Promise<any[]> => {
+    const response = await apiClient.get(`/schools/${id}/data/students`);
+    return response.data;
+  },
+
+  getTeachers: async (id: string): Promise<any[]> => {
+    const response = await apiClient.get(`/schools/${id}/data/teachers`);
+    return response.data;
+  },
+
+  getClasses: async (id: string): Promise<any[]> => {
+    const response = await apiClient.get(`/schools/${id}/data/classes`);
+    return response.data;
+  },
+
+  getFees: async (id: string): Promise<any> => {
+    const response = await apiClient.get(`/schools/${id}/data/fees`);
+    return response.data;
+  },
+
+  getAttendance: async (id: string): Promise<any[]> => {
+    const response = await apiClient.get(`/schools/${id}/data/attendance`);
+    return response.data;
   },
 };
 

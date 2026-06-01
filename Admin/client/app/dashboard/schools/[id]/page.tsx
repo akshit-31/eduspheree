@@ -8,6 +8,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
   Table,
   TableBody,
   TableCell,
@@ -39,7 +49,19 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
   const [usageStats, setUsageStats] = useState<UsageStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isExportingDb, setIsExportingDb] = useState(false);
+  
+  // Tenant Data States
+  const [students, setStudents] = useState<any[]>([]);
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [classes, setClasses] = useState<any[]>([]);
+  const [fees, setFees] = useState<any>(null);
+  const [attendance, setAttendance] = useState<any[]>([]);
+  const [isTenantDataLoading, setIsTenantDataLoading] = useState(false);
 
+  // Export Modal States
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportType, setExportType] = useState('both');
+  const [exportClassId, setExportClassId] = useState('all');
   useEffect(() => {
     fetchSchoolData();
   }, [unwrappedParams.id]);
@@ -58,11 +80,38 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
       ]);
       setActivityLogs(logs);
       setUsageStats(stats);
+      
+      // Load tenant data if school is active
+      if (schoolData.deploymentStatus === 'ACTIVE' || schoolData.databaseUrl) {
+        loadTenantData(unwrappedParams.id);
+      }
     } catch (error) {
       toast.error('Failed to load school details');
       console.error('Failed to load school:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadTenantData = async (schoolId: string) => {
+    setIsTenantDataLoading(true);
+    try {
+      const [studentsData, teachersData, classesData, feesData, attendanceData] = await Promise.all([
+        schoolAPI.getStudents(schoolId).catch(() => []),
+        schoolAPI.getTeachers(schoolId).catch(() => []),
+        schoolAPI.getClasses(schoolId).catch(() => []),
+        schoolAPI.getFees(schoolId).catch(() => ({ totalAmount: 0, paidAmount: 0, pendingAmount: 0 })),
+        schoolAPI.getAttendance(schoolId).catch(() => []),
+      ]);
+      setStudents(studentsData);
+      setTeachers(teachersData);
+      setClasses(classesData);
+      setFees(feesData);
+      setAttendance(attendanceData);
+    } catch (error) {
+      console.error('Failed to load tenant data', error);
+    } finally {
+      setIsTenantDataLoading(false);
     }
   };
 
@@ -99,8 +148,12 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
     if (!school) return;
     try {
       setIsExportingDb(true);
+      setIsExportModalOpen(false);
       toast.info('Initiating database export...');
-      await schoolAPI.exportDatabase(school.id);
+      await schoolAPI.exportDatabase(school.id, {
+        type: exportType,
+        classId: exportClassId === 'all' ? undefined : exportClassId,
+      });
       toast.success('Database exported successfully');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to export database');
@@ -163,9 +216,6 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold text-slate-900">{school.name}</h1>
-            <Badge variant={school.isActive ? 'default' : 'secondary'}>
-              {school.isActive ? 'Active' : 'Inactive'}
-            </Badge>
             {getDeploymentBadge(school.deploymentStatus)}
           </div>
           <p className="mt-1 text-slate-600">School Code: <span className="font-mono font-semibold">{school.code}</span></p>
@@ -271,6 +321,22 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
             Activity
           </TabsTrigger>
         </TabsList>
+        <div className="mt-4 flex gap-2">
+          <TabsList className="bg-transparent">
+            <TabsTrigger value="students" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">
+              Students ({students.length})
+            </TabsTrigger>
+            <TabsTrigger value="teachers" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">
+              Teachers ({teachers.length})
+            </TabsTrigger>
+            <TabsTrigger value="classes" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">
+              Classes ({classes.length})
+            </TabsTrigger>
+            <TabsTrigger value="fees" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">
+              Fees
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-6">
@@ -299,12 +365,7 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
                 <p className="text-sm text-slate-600">Address</p>
                 <p className="mt-1 font-medium">{school.address || 'N/A'}</p>
               </div>
-              <div>
-                <p className="text-sm text-slate-600">Status</p>
-                <Badge variant={school.isActive ? 'default' : 'secondary'} className="mt-1">
-                  {school.isActive ? 'Active' : 'Inactive'}
-                </Badge>
-              </div>
+
               <div>
                 <p className="text-sm text-slate-600">Deployment Status</p>
                 <div className="mt-1">{getDeploymentBadge(school.deploymentStatus)}</div>
@@ -323,6 +384,8 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </CardContent>
           </Card>
+
+
         </TabsContent>
 
         {/* Database Tab */}
@@ -336,7 +399,7 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
                 </div>
                 <Button 
                   variant="outline" 
-                  onClick={handleExportDatabase}
+                  onClick={() => setIsExportModalOpen(true)}
                   disabled={isExportingDb}
                   className="text-orange-600 border-orange-200 hover:bg-orange-50 disabled:opacity-50"
                   title="Export database"
@@ -476,7 +539,210 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ id: str
             </CardContent>
           </Card>
         </TabsContent>
+        
+        {/* Tenant Data Tabs */}
+        <TabsContent value="students" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Students Directory</CardTitle>
+              <CardDescription>Live data from school database</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isTenantDataLoading ? (
+                <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-blue-600" /></div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Admission No</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {students.slice(0, 100).map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell>{student.admissionNumber}</TableCell>
+                        <TableCell>{student.firstName} {student.lastName}</TableCell>
+                        <TableCell>{student.className} - {student.sectionName}</TableCell>
+                        <TableCell><Badge variant="outline">{student.status}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                    {students.length === 0 && (
+                      <TableRow><TableCell colSpan={4} className="text-center">No students found</TableCell></TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="teachers" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Teachers Directory</CardTitle>
+              <CardDescription>Live data from school database</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isTenantDataLoading ? (
+                <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-blue-600" /></div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Employee ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Qualification</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {teachers.map((teacher) => (
+                      <TableRow key={teacher.id}>
+                        <TableCell>{teacher.employeeId}</TableCell>
+                        <TableCell>{teacher.firstName} {teacher.lastName}</TableCell>
+                        <TableCell>{teacher.qualification}</TableCell>
+                        <TableCell><Badge variant="outline">{teacher.status}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                    {teachers.length === 0 && (
+                      <TableRow><TableCell colSpan={4} className="text-center">No teachers found</TableCell></TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="classes" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Classes Overview</CardTitle>
+              <CardDescription>Live data from school database</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isTenantDataLoading ? (
+                <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-blue-600" /></div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Sections</TableHead>
+                      <TableHead>Students</TableHead>
+                      <TableHead>Order</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {classes.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell>{c.sectionCount}</TableCell>
+                        <TableCell>{c.studentCount}</TableCell>
+                        <TableCell>{c.numericValue}</TableCell>
+                      </TableRow>
+                    ))}
+                    {classes.length === 0 && (
+                      <TableRow><TableCell colSpan={4} className="text-center">No classes found</TableCell></TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="fees" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Fees Summary</CardTitle>
+              <CardDescription>Live data from school database</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isTenantDataLoading ? (
+                <div className="flex justify-center p-6"><Loader2 className="h-6 w-6 animate-spin text-blue-600" /></div>
+              ) : fees ? (
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-lg border p-4">
+                    <p className="text-sm text-slate-500">Total Fees</p>
+                    <p className="text-2xl font-bold">₹{Number(fees.totalAmount || 0).toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-lg border p-4 border-green-200 bg-green-50">
+                    <p className="text-sm text-green-700">Collected</p>
+                    <p className="text-2xl font-bold text-green-700">₹{Number(fees.paidAmount || 0).toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-lg border p-4 border-orange-200 bg-orange-50">
+                    <p className="text-sm text-orange-700">Pending</p>
+                    <p className="text-2xl font-bold text-orange-700">₹{Number(fees.pendingAmount || 0).toLocaleString()}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-center text-slate-500">No fee data available</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* Export Filter Modal (Outside Tabs so it can be triggered from anywhere) */}
+      <Dialog open={isExportModalOpen} onOpenChange={setIsExportModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Export Database</DialogTitle>
+            <DialogDescription>
+              Filter the data you want to export to Excel.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="export-type">Data to Export</Label>
+              <Select value={exportType} onValueChange={setExportType}>
+                <SelectTrigger id="export-type">
+                  <SelectValue placeholder="Select what to export" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="both">Both Students and Teachers</SelectItem>
+                  <SelectItem value="students">Students Only</SelectItem>
+                  <SelectItem value="teachers">Teachers Only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {exportType !== 'teachers' && (
+              <div className="grid gap-2">
+                <Label htmlFor="export-class">Class Filter</Label>
+                <Select value={exportClassId} onValueChange={setExportClassId}>
+                  <SelectTrigger id="export-class">
+                    <SelectValue placeholder="Select a class" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Classes</SelectItem>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsExportModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleExportDatabase} disabled={isExportingDb}>
+              {isExportingDb && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Download Excel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

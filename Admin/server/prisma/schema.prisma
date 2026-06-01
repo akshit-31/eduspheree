@@ -174,9 +174,44 @@ model Invoice {
   updatedAt         DateTime @updatedAt
   dueDate           DateTime
 
+  // Relations
+  payments          Payment[]
+
   @@index([subscriptionId])
   @@index([status])
   @@index([invoiceNumber])
+}
+
+// ============================================
+// PAYMENTS (dedicated payment records)
+// ============================================
+
+model Payment {
+  id            String        @id @default(uuid())
+
+  invoice       Invoice       @relation(fields: [invoiceId], references: [id])
+  invoiceId     String
+
+  amount        Float
+  currency      String        @default("INR")
+  paymentMethod String        // CASH | BANK_TRANSFER | RAZORPAY | STRIPE | UPI
+  transactionId String?       @unique
+  status        PaymentStatus @default(SUCCESS)
+  paidAt        DateTime      @default(now())
+  notes         String?
+  processedBy   String?       // adminUserId who recorded this payment
+
+  createdAt     DateTime      @default(now())
+
+  @@index([invoiceId])
+  @@index([status])
+  @@index([paidAt])
+}
+
+enum PaymentStatus {
+  SUCCESS
+  FAILED
+  REFUNDED
 }
 
 enum InvoiceStatus {
@@ -222,8 +257,26 @@ model AdminUser {
   // Relations
   schools           SchoolAdminAccess[]
   auditLogs         AuditLog[]
+  refreshTokens     RefreshToken[]
 
   @@index([email])
+}
+
+// Refresh Token for secure JWT rotation
+model RefreshToken {
+  id          String    @id @default(uuid())
+  token       String    @unique
+
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  adminUserId String
+
+  expiresAt   DateTime
+  isRevoked   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@index([token])
+  @@index([adminUserId])
+  @@index([isRevoked])
 }
 
 enum AdminRole {
