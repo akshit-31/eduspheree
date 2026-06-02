@@ -70,7 +70,13 @@ export class StudentsController {
   }
 
   @Get(':id')
-  async getStudentById(@Param('id') id: string) {
+  async getStudentById(@Param('id') id: string, @CurrentUser() user: any) {
+    if (user.role === UserRole.STUDENT) {
+      const myProfile = await this.studentsService.getMe(user.userId);
+      if (!myProfile || myProfile.length === 0 || myProfile[0].id !== id) {
+        throw new import('@nestjs/common').ForbiddenException('You can only view your own profile');
+      }
+    }
     return {
       success: true,
       student: await this.studentsService.getStudentById(id),

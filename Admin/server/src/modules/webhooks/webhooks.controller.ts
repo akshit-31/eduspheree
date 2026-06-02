@@ -42,6 +42,7 @@ export class WebhooksController {
     if (body.event === 'payment.captured') {
       const paymentData = body.payload.payment.entity;
       const invoiceId = paymentData.notes.invoiceId;
+      const paymentMonth = paymentData.notes.paymentMonth;
 
       if (invoiceId) {
         await this.paymentsService.create(
@@ -50,7 +51,9 @@ export class WebhooksController {
             amount: paymentData.amount / 100, // Razorpay amounts are in paise
             paymentMethod: 'RAZORPAY',
             transactionId: paymentData.id,
-            notes: 'Auto-captured from webhook',
+            notes: paymentMonth 
+              ? `Auto-captured from webhook for month: ${paymentMonth}`
+              : 'Auto-captured from webhook',
           },
           'SYSTEM_WEBHOOK',
         );

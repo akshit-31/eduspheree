@@ -43,7 +43,13 @@ export class TeachersController {
   }
 
   @Get(':id')
-  async getTeacherById(@Param('id') id: string) {
+  async getTeacherById(@Param('id') id: string, @CurrentUser() user: any) {
+    if (user.role === UserRole.TEACHER) {
+      const myProfile = await this.teachersService.findOne(id);
+      if (!myProfile || myProfile.userId !== user.userId) {
+        throw new import('@nestjs/common').ForbiddenException('You can only view your own profile');
+      }
+    }
     return {
       success: true,
       teacher: await this.teachersService.findOne(id),

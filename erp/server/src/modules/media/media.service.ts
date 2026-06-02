@@ -39,5 +39,17 @@ export class MediaService {
 
       Readable.from(file.buffer).pipe(uploadStream);
     });
+  async deleteFile(publicId: string): Promise<any> {
+    if (!publicId) return;
+    
+    return new Promise((resolve, reject) => {
+      cloudinary.uploader.destroy(publicId, (error, result) => {
+        if (error) {
+          console.error('Cloudinary delete error:', error);
+          return resolve(false); // Fail gracefully
+        }
+        resolve(result);
+      });
+    });
   }
 }
