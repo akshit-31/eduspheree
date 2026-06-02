@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import configuration from './config/configuration';
@@ -36,12 +37,23 @@ import { ReportCardsModule } from './modules/report-cards/report-cards.module';
 import { EnquiriesModule } from './modules/enquiries/enquiries.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { CommunityModule } from './modules/community/community.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       load: [configuration],
+    }),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: config.get('THROTTLE_TTL', 60000), // Default 1 minute
+          limit: config.get('THROTTLE_LIMIT', 100), // Default 100 req per minute
+        },
+      ],
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
@@ -76,6 +88,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     EnquiriesModule,
     InventoryModule,
     PaymentsModule,
+    CommunityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

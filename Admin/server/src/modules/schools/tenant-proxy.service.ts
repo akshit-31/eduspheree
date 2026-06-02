@@ -11,7 +11,7 @@ export class TenantProxyService {
   /**
    * Helper to execute a query on a specific school's database.
    */
-  private async querySchoolDB(schoolId: string, query: string, params: any[] = []) {
+  public async querySchoolDB(schoolId: string, query: string, params: any[] = []) {
     const school = await this.prisma.school.findUnique({
       where: { id: schoolId },
     });

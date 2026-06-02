@@ -35,10 +35,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
     // Return what we want injected into req.user
     return {
+      id: user.id,
       userId: user.id,
       email: user.email,
       role: user.role,
       roles: user.roles,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      avatar: user.avatar,
+      isActive: user.isActive,
     };
   }
 }

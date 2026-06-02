@@ -44,6 +44,9 @@ model User {
   staff                 Staff?
   student               Student?
   teacher               Teacher?
+  notificationSettings  UserNotificationSettings?
+  pushSubscriptions     PushSubscription[]
+  announcementReads     AnnouncementRead[]
 
   @@index([email])
   @@index([role])
@@ -258,6 +261,7 @@ model Class {
   subjects         Subject[]
   timetables       Timetable[]
   timetableConfigs TimetableConfig?
+  communityPosts   CommunityPost[]
 
   @@unique([name, academicYearId])
   @@index([academicYearId])
@@ -967,10 +971,24 @@ model Announcement {
   createdBy      String
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
+  reads          AnnouncementRead[]
 
   @@index([isPublished])
   @@index([createdAt])
   @@index([targetAudience])
+}
+
+model AnnouncementRead {
+  id             String       @id @default(uuid())
+  announcementId String
+  userId         String
+  readAt         DateTime     @default(now())
+
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([userId])
 }
 
 model Notification {
@@ -1640,9 +1658,13 @@ enum NotificationType {
   ATTENDANCE
   EXAM
   FEE
+  FEE_REMINDER
   ANNOUNCEMENT
   LIBRARY
   GENERAL
+  SYSTEM
+  COMMUNITY_COMMENT
+  COMMUNITY_REACTION
 }
 
 enum ServiceRequestType {
@@ -1787,6 +1809,139 @@ enum CalendarAudience {
 }
 
 // ============================================
+// PUSH NOTIFICATION SUBSCRIPTIONS (Web Push VAPID)
+// ============================================
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ============================================
+// COMMUNITY SECTION
+// ============================================
+
+model CommunityPost {
+  id          String            @id @default(uuid())
+  authorId    String
+  title       String?
+  content     String            @db.Text
+  mediaUrls   String[]
+  postType    CommunityPostType @default(GENERAL)
+  audience    CommunityAudience @default(ALL)
+  classId     String?
+  isPinned    Boolean           @default(false)
+  isApproved  Boolean           @default(true)
+  isDeleted   Boolean           @default(false)
+  deletedBy   String?
+  viewCount   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  comments    CommunityComment[]
+  reactions   CommunityReaction[]
+  poll        CommunityPoll?
+  class       Class?            @relation(fields: [classId], references: [id])
+
+  @@index([authorId])
+  @@index([audience])
+  @@index([postType])
+  @@index([createdAt])
+  @@index([isPinned])
+  @@index([isDeleted])
+}
+
+model CommunityComment {
+  id        String           @id @default(uuid())
+  postId    String
+  authorId  String
+  content   String           @db.Text
+  parentId  String?
+  isDeleted Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  post      CommunityPost    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent    CommunityComment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   CommunityComment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+}
+
+model CommunityReaction {
+  id        String        @id @default(uuid())
+  postId    String
+  userId    String
+  type      ReactionType  @default(LIKE)
+  createdAt DateTime      @default(now())
+
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+}
+
+model CommunityPoll {
+  id        String              @id @default(uuid())
+  postId    String              @unique
+  question  String
+  options   String[]
+  expiresAt DateTime?
+  createdAt DateTime            @default(now())
+
+  post      CommunityPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  votes     CommunityPollVote[]
+}
+
+model CommunityPollVote {
+  id        String        @id @default(uuid())
+  pollId    String
+  userId    String
+  option    String
+  createdAt DateTime      @default(now())
+
+  poll      CommunityPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+  @@index([pollId])
+}
+
+enum CommunityPostType {
+  GENERAL
+  ANNOUNCEMENT
+  QUESTION
+  EVENT
+  POLL
+  RESOURCE
+}
+
+enum CommunityAudience {
+  ALL
+  TEACHERS
+  STUDENTS
+  PARENTS
+  CLASS_SPECIFIC
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  INSIGHTFUL
+  CELEBRATE
+}
+
+// ============================================
 // NOTIFICATION SYSTEM
 // ============================================
 
@@ -1816,6 +1971,19 @@ model NotificationSettings {
   updatedBy                  String?
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
+}
+
+model UserNotificationSettings {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  pushEnabled         Boolean  @default(true)
+  emailEnabled        Boolean  @default(true)
+  inAppEnabled        Boolean  @default(true)
+  attendanceAlerts    Boolean  @default(true)
+  homeworkAlerts      Boolean  @default(true)
+  feeAlerts           Boolean  @default(true)
+  communityAlerts     Boolean  @default(true)
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model NotificationTemplate {

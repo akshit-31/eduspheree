@@ -32,6 +32,8 @@ export class UsersService {
         role: true,
         isActive: true,
         avatar: true,
+        qrCode: true,
+        qrIssued: true,
       }
     });
     if (!user) throw new NotFoundException('User not found');

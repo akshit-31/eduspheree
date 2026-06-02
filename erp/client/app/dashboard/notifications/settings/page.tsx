@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { Settings, Save, RefreshCw, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { Switch } from '@/components/ui/switch';
 import apiClient from '@/lib/api/client';
 
 const ADMIN_ONLY = ['SUPER_ADMIN', 'ADMIN'];
@@ -21,7 +22,10 @@ interface SettingsData {
 export default function NotificationSettingsPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const isAdmin = ADMIN_ONLY.some(r => (user?.roles || [user?.role]).includes(r));
+  const isAdmin = ADMIN_ONLY.some(r => {
+    const roles = user?.roles || [user?.role];
+    return roles.some(userRole => userRole?.toUpperCase() === r);
+  });
 
   const [form, setForm] = useState<SettingsData>({
     attendanceNotificationTime: '10:30',
@@ -102,11 +106,11 @@ export default function NotificationSettingsPage() {
             <p className="font-medium">Attendance Notifications</p>
             <p className="text-sm text-muted-foreground">Send WhatsApp to parents when attendance is marked</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={form.attendanceNotifEnabled} onChange={toggle('attendanceNotifEnabled')} disabled={!isAdmin} />
-            <div className="w-11 h-6 bg-muted peer-checked:bg-primary rounded-full peer transition-colors" />
-            <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5 shadow" />
-          </label>
+          <Switch 
+            checked={form.attendanceNotifEnabled} 
+            onCheckedChange={(checked) => setForm(f => ({ ...f, attendanceNotifEnabled: checked }))} 
+            disabled={!isAdmin} 
+          />
         </div>
 
         {/* Attendance time */}
@@ -132,11 +136,11 @@ export default function NotificationSettingsPage() {
             <p className="font-medium">Homework Notifications</p>
             <p className="text-sm text-muted-foreground">Notify parents when teachers assign homework</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={form.homeworkNotifEnabled} onChange={toggle('homeworkNotifEnabled')} disabled={!isAdmin} />
-            <div className="w-11 h-6 bg-muted peer-checked:bg-primary rounded-full peer transition-colors" />
-            <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5 shadow" />
-          </label>
+          <Switch 
+            checked={form.homeworkNotifEnabled} 
+            onCheckedChange={(checked) => setForm(f => ({ ...f, homeworkNotifEnabled: checked }))} 
+            disabled={!isAdmin} 
+          />
         </div>
 
         {/* Fee reminder */}
@@ -145,11 +149,11 @@ export default function NotificationSettingsPage() {
             <p className="font-medium">Fee Reminders</p>
             <p className="text-sm text-muted-foreground">Send periodic fee due reminders to parents</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={form.feeReminderEnabled} onChange={toggle('feeReminderEnabled')} disabled={!isAdmin} />
-            <div className="w-11 h-6 bg-muted peer-checked:bg-primary rounded-full peer transition-colors" />
-            <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5 shadow" />
-          </label>
+          <Switch 
+            checked={form.feeReminderEnabled} 
+            onCheckedChange={(checked) => setForm(f => ({ ...f, feeReminderEnabled: checked }))} 
+            disabled={!isAdmin} 
+          />
         </div>
 
         {/* Announcements */}
@@ -158,11 +162,11 @@ export default function NotificationSettingsPage() {
             <p className="font-medium">Announcement Notifications</p>
             <p className="text-sm text-muted-foreground">Send notifications when new announcements posted</p>
           </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={form.announcementEnabled} onChange={toggle('announcementEnabled')} disabled={!isAdmin} />
-            <div className="w-11 h-6 bg-muted peer-checked:bg-primary rounded-full peer transition-colors" />
-            <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5 shadow" />
-          </label>
+          <Switch 
+            checked={form.announcementEnabled} 
+            onCheckedChange={(checked) => setForm(f => ({ ...f, announcementEnabled: checked }))} 
+            disabled={!isAdmin} 
+          />
         </div>
       </div>
 

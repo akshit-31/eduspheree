@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards, ForbiddenException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -23,12 +23,25 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.PRINCIPAL)
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    const roles = user.roles || [user.role];
+    if (user.userId !== id && !roles.some((r: string) => ['SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'].includes(r))) {
+      throw new ForbiddenException('You can only view your own profile');
+    }
     return {
       success: true,
       user: await this.usersService.findOne(id),
     };
+  }
+
+  @Get(':id/qr')
+  async getQr(@Param('id') id: string, @CurrentUser() user: any) {
+    const roles = user.roles || [user.role];
+    if (user.userId !== id && !roles.some((r: string) => ['SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'].includes(r))) {
+      throw new ForbiddenException('You can only view your own QR code');
+    }
+    const targetUser = await this.usersService.findOne(id) as any;
+    return { success: true, qrCode: targetUser.qrCode, qrIssued: targetUser.qrIssued };
   }
 
   @Put(':id')

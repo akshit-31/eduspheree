@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { v2 as cloudinary } from 'cloudinary';
 import { ConfigService } from '@nestjs/config';
-import * as streamifier from 'streamifier';
+import { v2 as cloudinary } from 'cloudinary';
+import { Readable } from 'stream';
 
 @Injectable()
 export class MediaService {
@@ -20,13 +20,24 @@ export class MediaService {
 
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
-        { folder },
-        (error, result) => {
-          if (error) return reject(error);
-          resolve(result);
+        {
+          folder: folder,
+          resource_type: 'auto',
         },
+        (error, result) => {
+          if (error || !result) {
+            console.error('Cloudinary upload error:', error);
+            return reject(new BadRequestException('Failed to upload file to Cloudinary'));
+          }
+          resolve({
+            secure_url: result.secure_url,
+            public_id: result.public_id,
+            format: result.format,
+          });
+        }
       );
-      streamifier.createReadStream(file.buffer).pipe(uploadStream);
+
+      Readable.from(file.buffer).pipe(uploadStream);
     });
   }
 }

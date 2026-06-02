@@ -2,9 +2,12 @@
 
 import { useAuth } from '@/contexts/auth-context';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useNotifications } from '@/contexts/NotificationContext';
+import apiClient from '@/lib/api/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { studentAPI, userAPI, documentAPI } from '@/lib/api';
 import { toast } from 'sonner';
@@ -14,7 +17,7 @@ import {
     MapPin, User, Map, GraduationCap, Users, FileText,
     HeartPulse, File, Trash2, Download, CheckCircle2,
     CalendarDays, Phone, Briefcase, Camera, ExternalLink,
-    Lock, Key, Clock, Award, QrCode, Eye, EyeOff
+    Lock, Key, Clock, Award, QrCode, Eye, EyeOff, Bell, BellOff, Settings2
 } from 'lucide-react';
 import {
     Dialog,
@@ -81,6 +84,43 @@ export default function ProfilePage() {
         newPassword: '',
         confirmPassword: ''
     });
+
+    const [userSettings, setUserSettings] = useState<any>(null);
+    const { pushEnabled, enablePush, disablePush } = useNotifications();
+
+    const fetchUserSettings = useCallback(async () => {
+        try {
+            const res = await apiClient.get('/notifications/user-settings');
+            if (res.data?.settings) setUserSettings(res.data.settings);
+        } catch (error) {
+            console.error('Fetch settings error:', error);
+        }
+    }, []);
+
+    const toggleUserSetting = async (key: string, value: boolean) => {
+        if (!userSettings) return;
+        const newSettings = { ...userSettings, [key]: value };
+        setUserSettings(newSettings);
+        try {
+            await apiClient.put('/notifications/user-settings', newSettings);
+            toast.success('Notification preferences updated');
+        } catch (error) {
+            toast.error('Failed to update preferences');
+            setUserSettings(userSettings); // revert on failure
+        }
+    };
+
+    const handlePushToggle = async (checked: boolean) => {
+        if (checked) {
+            const success = await enablePush();
+            if (success) {
+                toggleUserSetting('pushEnabled', true);
+            }
+        } else {
+            await disablePush();
+            toggleUserSetting('pushEnabled', false);
+        }
+    };
 
     const handlePasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -149,11 +189,12 @@ export default function ProfilePage() {
     useEffect(() => {
         if (user) {
             fetchUserData();
+            fetchUserSettings();
             if (isStudent) {
                 fetchStudentProfile();
             }
         }
-    }, [isStudent, user, fetchStudentProfile, fetchUserData]);
+    }, [isStudent, user, fetchStudentProfile, fetchUserData, fetchUserSettings]);
 
     const handleToggleQRLock = async () => {
         if (!user || !isAdmin) return;
@@ -250,6 +291,52 @@ export default function ProfilePage() {
             toast.error('Failed to delete document');
         }
     };
+
+    const renderNotificationCard = () => (
+        <Card className="col-span-1 shadow-sm border-none shadow-md">
+            <CardHeader className="bg-muted/30 pb-4 border-b">
+                <CardTitle className="text-lg flex items-center gap-2">
+                    <Bell className="h-5 w-5 text-primary" /> Notification Preferences
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-4">
+                {userSettings ? (
+                    <div className="space-y-6">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="font-medium text-sm flex items-center gap-2">
+                                    Push Notifications
+                                    {typeof window !== 'undefined' && !window.isSecureContext && (
+                                        <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200">
+                                            HTTPS Required
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="text-xs text-muted-foreground">Receive browser push alerts</p>
+                            </div>
+                            <Switch 
+                                checked={userSettings.pushEnabled} 
+                                onCheckedChange={handlePushToggle}
+                                disabled={typeof window !== 'undefined' && !window.isSecureContext}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="font-medium text-sm">In-App Notifications</p>
+                                <p className="text-xs text-muted-foreground">Show alerts inside dashboard</p>
+                            </div>
+                            <Switch 
+                                checked={userSettings.inAppEnabled} 
+                                onCheckedChange={(checked) => toggleUserSetting('inAppEnabled', checked)} 
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+                )}
+            </CardContent>
+        </Card>
+    );
 
     if (!user) return null;
 
@@ -397,6 +484,8 @@ export default function ProfilePage() {
                             </div>
                         </CardContent>
                     </Card>
+
+                    {renderNotificationCard()}
 
                     <Card className="col-span-1 md:col-span-2 lg:col-span-3 shadow-sm border-none shadow-md overflow-hidden">
                         <CardHeader className="bg-primary/5 pb-4 border-b">
@@ -637,6 +726,8 @@ export default function ProfilePage() {
                             </div>
                         </CardContent>
                     </Card>
+
+                    {renderNotificationCard()}
 
                     <Card className="col-span-1 md:col-span-2 shadow-sm border-none shadow-md flex flex-col">
                         <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-muted/30 pb-4 border-b gap-2">

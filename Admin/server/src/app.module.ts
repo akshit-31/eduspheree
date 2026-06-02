@@ -35,6 +35,8 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { CronModule } from './modules/cron/cron.module';
 import { RequestLoggerMiddleware } from './common/middlewares/request-logger.middleware';
 import { LegacyApiRedirectMiddleware } from './common/middlewares/legacy-api-redirect.middleware';
+import { GlobalNotificationsModule } from './modules/global-notifications/global-notifications.module';
+import { AdminCommunityModule } from './modules/community/admin-community.module';
 
 @Module({
   imports: [
@@ -107,6 +109,8 @@ import { LegacyApiRedirectMiddleware } from './common/middlewares/legacy-api-red
     AnalyticsModule,
     WebhooksModule,
     CronModule,
+    GlobalNotificationsModule,
+    AdminCommunityModule,
   ],
   controllers: [AppController],
   providers: [

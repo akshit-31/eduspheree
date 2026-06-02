@@ -412,3 +412,23 @@ enum NotificationPriority {
   HIGH
   URGENT
 }
+
+// ============================================
+// GLOBAL BROADCAST (PUSH NOTIFICATIONS)
+// ============================================
+
+model GlobalBroadcast {
+  id              String   @id @default(uuid())
+  title           String
+  message         String
+  targetType      String   @default("ALL") // ALL | SCHOOL | ROLE
+  schoolId        String?
+  targetRole      String?
+  sentBy          String
+  sentAt          DateTime @default(now())
+  recipientCount  Int      @default(0)
+  status          String   @default("SENT") // SENT | PENDING | FAILED
+
+  @@index([sentAt])
+  @@index([targetType])
+}

@@ -13,6 +13,7 @@ import {
   BarChart3,
   Settings,
   Building2,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,6 +45,11 @@ const navItems = [
     title: 'Admin Users',
     href: '/dashboard/users',
     icon: Users,
+  },
+  {
+    title: 'Community Moderation',
+    href: '/dashboard/community',
+    icon: ShieldAlert,
   },
   {
     title: 'Analytics',

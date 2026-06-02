@@ -1,29 +1,57 @@
 "use client"
 
 import * as React from "react"
-import * as SwitchPrimitives from "@radix-ui/react-switch"
-
 import { cn } from "@/lib/utils"
 
-const Switch = React.forwardRef<
-    React.ElementRef<typeof SwitchPrimitives.Root>,
-    React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>
->(({ className, ...props }, ref) => (
-    <SwitchPrimitives.Root
-        className={cn(
-            "peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input",
-            className
-        )}
-        {...props}
-        ref={ref}
-    >
-        <SwitchPrimitives.Thumb
-            className={cn(
-                "pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0"
-            )}
-        />
-    </SwitchPrimitives.Root>
-))
-Switch.displayName = SwitchPrimitives.Root.displayName
+interface SwitchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+}
+
+const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
+    ({ className, checked = false, onCheckedChange, disabled, ...props }, ref) => {
+        return (
+            <label 
+                style={{ 
+                    position: 'relative', display: 'inline-flex', alignItems: 'center', cursor: disabled ? 'not-allowed' : 'pointer',
+                    opacity: disabled ? 0.5 : 1
+                }}
+                className={className}
+            >
+                <input
+                    type="checkbox"
+                    style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={(e) => {
+                        if (onCheckedChange) onCheckedChange(e.target.checked);
+                    }}
+                    ref={ref}
+                    {...props}
+                />
+                <div 
+                    style={{
+                        width: '44px', height: '24px', borderRadius: '9999px',
+                        backgroundColor: checked ? '#3b82f6' : '#cbd5e1', // Explicit blue or gray
+                        transition: 'background-color 0.2s',
+                        position: 'relative'
+                    }}
+                >
+                    <div 
+                        style={{
+                            position: 'absolute', top: '2px', left: '2px',
+                            width: '20px', height: '20px', borderRadius: '50%',
+                            backgroundColor: '#ffffff',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+                            transform: checked ? 'translateX(20px)' : 'translateX(0)',
+                            transition: 'transform 0.2s'
+                        }}
+                    />
+                </div>
+            </label>
+        )
+    }
+)
+Switch.displayName = "Switch"
 
 export { Switch }

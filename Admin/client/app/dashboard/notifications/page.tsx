@@ -19,6 +19,8 @@ import {
   Trash2,
   Archive,
 } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { BroadcastNotificationPanel } from '@/components/notifications/BroadcastNotificationPanel';
 
 interface Notification {
   id: string;
@@ -172,117 +174,129 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex gap-2">
-        <Button
-          variant={filter === 'all' ? 'default' : 'outline'}
-          onClick={() => setFilter('all')}
-        >
-          All Notifications ({notifications.length})
-        </Button>
-        <Button
-          variant={filter === 'unread' ? 'default' : 'outline'}
-          onClick={() => setFilter('unread')}
-        >
-          Unread ({unreadCount})
-        </Button>
-      </div>
-
-      {/* Notifications List */}
-      {filteredNotifications.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Bell className="h-12 w-12 text-slate-300 mb-4" />
-            <p className="text-lg font-medium text-slate-600">
-              {filter === 'unread'
-                ? 'No unread notifications'
-                : 'No notifications yet'}
-            </p>
-            <p className="text-sm text-slate-500 mt-2">
-              {filter === 'unread'
-                ? 'All caught up! Check back later for updates.'
-                : 'When you have updates, they\'ll show up here.'}
-            </p>
-            {notifications.length > 0 && (
-              <Button onClick={clearAll} variant="destructive" className="mt-4">
-                Clear all notifications
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {filteredNotifications.map((notification) => (
-            <Card
-              key={notification.id}
-              className={`cursor-pointer transition-all hover:shadow-md ${
-                !notification.read ? 'border-l-4 border-l-blue-600 bg-blue-50' : ''
-              }`}
-              onClick={() => markAsRead(notification.id)}
+      {/* Tabs Layout */}
+      <Tabs defaultValue="my-notifications">
+        <TabsList className="mb-4">
+          <TabsTrigger value="my-notifications">My Notifications</TabsTrigger>
+          <TabsTrigger value="broadcast">Broadcast Push</TabsTrigger>
+        </TabsList>
+        <TabsContent value="my-notifications">
+          {/* Filter Tabs */}
+          <div className="flex gap-2 mb-4">
+            <Button
+              variant={filter === 'all' ? 'default' : 'outline'}
+              onClick={() => setFilter('all')}
             >
-              <CardContent className="p-4">
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0 mt-1">
-                    {getIcon(notification.type)}
-                  </div>
+              All Notifications ({notifications.length})
+            </Button>
+            <Button
+              variant={filter === 'unread' ? 'default' : 'outline'}
+              onClick={() => setFilter('unread')}
+            >
+              Unread ({unreadCount})
+            </Button>
+          </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-semibold text-slate-900">
-                            {notification.title}
-                          </h3>
-                          {!notification.read && (
-                            <div className="h-2 w-2 rounded-full bg-blue-600" />
-                          )}
-                        </div>
-                        <p className="text-sm text-slate-600 mt-1">
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-2">
-                          {formatTime(notification.createdAt)}
-                        </p>
-                      </div>
-
-                      <Badge className={getBadgeVariant(notification.type)}>
-                        {notification.type.charAt(0).toUpperCase() +
-                          notification.type.slice(1)}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 flex-shrink-0">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteNotification(notification.id);
-                      }}
-                      className="h-8 w-8 text-slate-400 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
+          {/* Notifications List */}
+          {filteredNotifications.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Bell className="h-12 w-12 text-slate-300 mb-4" />
+                <p className="text-lg font-medium text-slate-600">
+                  {filter === 'unread'
+                    ? 'No unread notifications'
+                    : 'No notifications yet'}
+                </p>
+                <p className="text-sm text-slate-500 mt-2">
+                  {filter === 'unread'
+                    ? 'All caught up! Check back later for updates.'
+                    : 'When you have updates, they\'ll show up here.'}
+                </p>
+                {notifications.length > 0 && (
+                  <Button onClick={clearAll} variant="destructive" className="mt-4">
+                    Clear all notifications
+                  </Button>
+                )}
               </CardContent>
             </Card>
-          ))}
-        </div>
-      )}
+          ) : (
+            <div className="space-y-3">
+              {filteredNotifications.map((notification) => (
+                <Card
+                  key={notification.id}
+                  className={`cursor-pointer transition-all hover:shadow-md ${
+                    !notification.read ? 'border-l-4 border-l-blue-600 bg-blue-50' : ''
+                  }`}
+                  onClick={() => markAsRead(notification.id)}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 mt-1">
+                        {getIcon(notification.type)}
+                      </div>
 
-      {/* Actions */}
-      {notifications.length > 0 && (
-        <div className="flex gap-2">
-          <Button onClick={markAllAsRead} variant="outline">
-            Mark all as read
-          </Button>
-          <Button onClick={clearAll} variant="destructive" className="ml-auto">
-            Clear all
-          </Button>
-        </div>
-      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-semibold text-slate-900">
+                                {notification.title}
+                              </h3>
+                              {!notification.read && (
+                                <div className="h-2 w-2 rounded-full bg-blue-600" />
+                              )}
+                            </div>
+                            <p className="text-sm text-slate-600 mt-1">
+                              {notification.message}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-2">
+                              {formatTime(notification.createdAt)}
+                            </p>
+                          </div>
+
+                          <Badge className={getBadgeVariant(notification.type)}>
+                            {notification.type.charAt(0).toUpperCase() +
+                              notification.type.slice(1)}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 flex-shrink-0">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteNotification(notification.id);
+                          }}
+                          className="h-8 w-8 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* Actions */}
+          {notifications.length > 0 && (
+            <div className="flex gap-2 mt-4">
+              <Button onClick={markAllAsRead} variant="outline">
+                Mark all as read
+              </Button>
+              <Button onClick={clearAll} variant="destructive" className="ml-auto">
+                Clear all
+              </Button>
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="broadcast">
+          <BroadcastNotificationPanel />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

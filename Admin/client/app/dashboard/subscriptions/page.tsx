@@ -237,7 +237,7 @@ export default function SubscriptionsPage() {
                         <TableCell>{subscription.plan?.name}</TableCell>
                         <TableCell>{subscription.billingCycle}</TableCell>
                         <TableCell>
-                          ₹{subscription.amount.toLocaleString()}
+                          ₹{(subscription.amount || 0).toLocaleString()}
                         </TableCell>
                         <TableCell>
                           {new Date(subscription.startDate).toLocaleDateString()}
