@@ -62,15 +62,21 @@ const safeClearUser = (): void => {
 };
 
 export const authAPI = {
-  login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+  login: async (credentials: LoginCredentials): Promise<any> => {
     const { data } = await apiClient.post('/auth/login', credentials);
     if (data.user) safeSetUser(data.user);
+    if (data.token) {
+      localStorage.setItem('token', data.token);
+    }
     return data;
   },
 
-  register: async (userData: RegisterData): Promise<AuthResponse> => {
+  register: async (userData: RegisterData): Promise<any> => {
     const { data } = await apiClient.post('/auth/register', userData);
     if (data.user) safeSetUser(data.user);
+    if (data.token) {
+      localStorage.setItem('token', data.token);
+    }
     return data;
   },
 
@@ -82,6 +88,7 @@ export const authAPI = {
     } finally {
       safeClearUser();
       if (typeof window !== 'undefined') {
+        localStorage.removeItem('token');
         window.location.href = '/login';
       }
     }

@@ -10,7 +10,7 @@ const apiClient = axios.create({
   },
 });
 
-// Request interceptor to normalize paths and attach CSRF token
+// Request interceptor to normalize paths, attach Authorization header, and attach CSRF token
 apiClient.interceptors.request.use(
   (config) => {
     // Normalize URL to prevent double /api prefix
@@ -18,8 +18,13 @@ apiClient.interceptors.request.use(
       config.url = config.url.replace(/^\/api/, '');
     }
 
-    // Note: No longer sending Authorization header from localStorage
-    // Browser automatically sends 'auth_token' cookie if withCredentials is true
+    // Attach JWT token from localStorage to support cross-domain authentications
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    }
 
     // SEC-6: Attach CSRF token for mutation requests
     const method = config.method?.toUpperCase();
@@ -50,6 +55,7 @@ apiClient.interceptors.response.use(
       if (window.location.pathname !== '/login' && !isLoginRequest) {
         // Clear local cache
         localStorage.removeItem('user');
+        localStorage.removeItem('token');
         window.location.href = '/login?reason=session_expired';
       }
       return Promise.reject(error);
