@@ -13,6 +13,9 @@ const csurf = require('csurf');
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 
+  // Enable trust proxy for secure HTTP-only cookies behind reverse proxies (like Render)
+  app.set('trust proxy', 1);
+
   // Serve static uploads
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads/',

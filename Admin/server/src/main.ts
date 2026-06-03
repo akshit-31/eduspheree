@@ -12,6 +12,9 @@ async function bootstrap() {
     logger: winstonConfig,
   });
 
+  // Enable trust proxy for secure HTTP-only cookies behind reverse proxies (like Render)
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   const logger = new Logger('Bootstrap');
 
   // ── Security Headers ──────────────────────────────────────────────────────
