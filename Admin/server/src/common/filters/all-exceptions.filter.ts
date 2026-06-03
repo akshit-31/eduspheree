@@ -42,11 +42,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     // Handle Prisma Known Request Errors
     else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      code = exception.code;
-      switch (exception.code) {
+      const prismaErr = exception as Prisma.PrismaClientKnownRequestError;
+      code = prismaErr.code;
+      switch (prismaErr.code) {
         case 'P2002':
           status = HttpStatus.CONFLICT;
-          message = `A record with this ${(exception.meta?.target as string[])?.join(', ')} already exists`;
+          message = `A record with this ${(prismaErr.meta?.target as string[])?.join(', ')} already exists`;
           break;
         case 'P2025':
           status = HttpStatus.NOT_FOUND;

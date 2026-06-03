@@ -26,7 +26,7 @@ async function bootstrap() {
   app.use(urlencoded({ extended: true, limit: '10mb' }));
 
   // ── CORS ──────────────────────────────────────────────────────────────────
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:3000,http://localhost:3001,http://localhost:3003,https://test-edu-jet.vercel.app')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);

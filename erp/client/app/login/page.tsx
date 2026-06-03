@@ -28,7 +28,12 @@ export default function LoginPage() {
       await login(email, password);
       router.push('/dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.error || err.response?.data?.message || 'Invalid email or password');
+      const errorMessage = err.response?.data?.error || err.response?.data?.message;
+      if (!err.response) {
+        setError('Network Error: Make sure backend is running on port 5003 and frontend was restarted.');
+      } else {
+        setError(errorMessage || 'Invalid email or password');
+      }
     } finally {
       setIsLoading(false);
     }

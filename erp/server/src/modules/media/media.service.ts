@@ -39,6 +39,8 @@ export class MediaService {
 
       Readable.from(file.buffer).pipe(uploadStream);
     });
+  }
+
   async deleteFile(publicId: string): Promise<any> {
     if (!publicId) return;
     

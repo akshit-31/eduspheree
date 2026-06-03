@@ -48,7 +48,7 @@ export class AnalyticsService {
         ORDER BY month DESC
       `;
       monthlyRevenue = rawRevenue
-        .map((r) => ({
+        .map((r: { month: Date; total: number }) => ({
           month: r.month.toISOString().substring(0, 7),
           revenue: Number(r.total),
         }))
@@ -71,7 +71,7 @@ export class AnalyticsService {
         by: ['planType'],
         _count: { id: true },
       });
-      subscriptionDistribution = rawDistribution.map((r) => ({
+      subscriptionDistribution = rawDistribution.map((r: any) => ({
         plan: r.planType,
         count: r._count.id,
       }));
@@ -93,7 +93,7 @@ export class AnalyticsService {
         GROUP BY DATE_TRUNC('month', "createdAt") 
         ORDER BY month ASC
       `;
-      schoolsGrowth = rawGrowth.map((r) => ({
+      schoolsGrowth = rawGrowth.map((r: { month: Date; count: bigint }) => ({
         month: r.month.toISOString().substring(0, 7),
         count: Number(r.count),
       }));

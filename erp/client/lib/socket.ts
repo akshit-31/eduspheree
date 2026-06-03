@@ -1,8 +1,7 @@
 import { io, Socket } from 'socket.io-client';
+import { SERVER_BASE_URL } from './api/apiConfig';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api';
-// Extract base origin (e.g., http://localhost:5001) from the API URL
-const SOCKET_URL = API_URL.replace(/\/api\/?$/, '');
+const SOCKET_URL = SERVER_BASE_URL || 'http://localhost:5003';
 
 class SocketService {
     private socket: Socket | null = null;

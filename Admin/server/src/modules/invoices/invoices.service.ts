@@ -33,7 +33,7 @@ export class InvoicesService {
     const header = 'Invoice Number,School,Status,Amount,Due Date\n';
     const rows = invoices
       .map(
-        (inv) =>
+        (inv: any) =>
           `${inv.invoiceNumber},"${inv.subscription.school.name}",${inv.status},${inv.totalAmount},${inv.dueDate.toISOString().split('T')[0]}`,
       )
       .join('\n');

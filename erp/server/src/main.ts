@@ -29,7 +29,7 @@ async function bootstrap() {
   
   // Enable CORS
   app.enableCors({
-    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : ['http://localhost:3000', 'http://localhost:3001'],
+    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3003', 'https://test-edu-jet.vercel.app'],
     credentials: true,
   });
 

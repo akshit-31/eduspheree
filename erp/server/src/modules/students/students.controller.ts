@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Body, Param, Query, UseGuards, ForbiddenException } from '@nestjs/common';
 import { StudentsService } from './students.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -74,7 +74,7 @@ export class StudentsController {
     if (user.role === UserRole.STUDENT) {
       const myProfile = await this.studentsService.getMe(user.userId);
       if (!myProfile || myProfile.length === 0 || myProfile[0].id !== id) {
-        throw new import('@nestjs/common').ForbiddenException('You can only view your own profile');
+        throw new ForbiddenException('You can only view your own profile');
       }
     }
     return {

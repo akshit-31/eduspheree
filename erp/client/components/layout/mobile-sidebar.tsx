@@ -44,7 +44,7 @@ export function MobileSidebar({ open, setOpen }: { open: boolean; setOpen: (val:
         schoolConfigAPI.getConfig()
             .then((res) => {
                 if (res?.config?.school_logo) {
-                    const serverBase = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5001';
+                    const serverBase = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5003';
                     setSchoolLogo(`${serverBase}${res.config.school_logo}`);
                 }
                 if (res?.config?.school_name) {

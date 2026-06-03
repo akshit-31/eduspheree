@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { SERVER_BASE_URL } from '@/lib/api/apiConfig';
 
-const SOCKET_URL = SERVER_BASE_URL || 'http://localhost:5001';
+const SOCKET_URL = SERVER_BASE_URL || 'http://localhost:5003';
 
 // Bug #16 fix: Guard against SSR — only create socket in browser
 let socket: Socket | null = null;
